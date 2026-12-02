@@ -325,66 +325,144 @@ local function CreateSidebarButton(text, onClick)
 end
 
 -- [[ CARREGAMENTO DE JOGOSSUPORTADOS.LUA ]]
+local function ResolverCaminhoJogos()
+        local candidatos = {
+                "JogosSuportados.lua",
+                "jogossuportados.lua",
+                "FenixHub/JogosSuportados.lua",
+                "workspace/JogosSuportados.lua"
+        }
+
+        if typeof(isfile) == "function" then
+                for _, caminho in ipairs(candidatos) do
+                        local ok, existe = pcall(isfile, caminho)
+                        if ok and existe then
+                                return caminho
+                        end
+                end
+        end
+
+        return nil
+end
+
+local function CarregarModulo(modulo)
+        if type(modulo) == "table" then
+                return modulo
+        end
+
+        if type(modulo) == "function" then
+                local ok, resultado = pcall(modulo)
+                if ok and type(resultado) == "table" then
+                        return resultado
+                end
+        end
+
+        if type(modulo) == "string" and typeof(readfile) == "function" and typeof(isfile) == "function" then
+                local okExists, existe = pcall(isfile, modulo)
+                if okExists and existe then
+                        local okRead, codigo = pcall(readfile, modulo)
+                        if okRead and type(codigo) == "string" then
+                                local chunk = loadstring(codigo)
+                                if type(chunk) == "function" then
+                                        local okRun, resultado = pcall(chunk)
+                                        if okRun and type(resultado) == "table" then
+                                                return resultado
+                                        end
+                                end
+                        end
+                end
+        end
+
+        return nil
+end
+
 local function CarregarJogosSuportados()
-	local ok, listaOuErro = pcall(function()
-		if typeof(readfile) == "function" and typeof(isfile) == "function" and isfile("JogosSuportados.lua") then
-			return loadstring(readfile("JogosSuportados.lua"))()
-		end
-		return {}
-	end)
+        local caminho = ResolverCaminhoJogos()
+        if not caminho then
+                warn("[FENIX HUB] Arquivo JogosSuportados.lua não encontrado na pasta do executor.")
+                return {}
+        end
 
-	if ok and type(listaOuErro) == "table" then
-		return listaOuErro
-	end
+        local ok, listaOuErro = pcall(function()
+                if typeof(readfile) ~= "function" then
+                        error("Função readfile indisponível neste executor.")
+                end
+                local conteudo = readfile(caminho)
+                local chunk = loadstring(conteudo)
+                if type(chunk) ~= "function" then
+                        error("Erro de sintaxe em " .. caminho)
+                end
+                return chunk()
+        end)
 
-	warn("[FENIX HUB] Não foi possível carregar JogosSuportados.lua:", listaOuErro)
-	return {}
+        if ok and type(listaOuErro) == "table" then
+                print("[FENIX HUB] Carregado de:", caminho, "| Jogos:", #listaOuErro)
+                return listaOuErro
+        end
+
+        warn("[FENIX HUB] Não foi possível carregar " .. caminho .. ":", listaOuErro)
+        return {}
 end
 
 local JogosSuportados = CarregarJogosSuportados()
 local JogoAtual = nil
 
+local PlaceIdAtual = tonumber(game.PlaceId)
+
 for _, item in ipairs(JogosSuportados) do
-	local idJogo = item.Id or item.PlaceId
-	if tonumber(idJogo) == tonumber(game.PlaceId) then
-		JogoAtual = item
-		break
-	end
+        if type(item) == "table" then
+                local idJogo = item.Id or item.PlaceId
+                if type(idJogo) == "table" then
+                        for _, subId in ipairs(idJogo) do
+                                if tonumber(subId) == PlaceIdAtual then
+                                        JogoAtual = item
+                                        break
+                                end
+                        end
+                elseif tonumber(idJogo) == PlaceIdAtual then
+                        JogoAtual = item
+                end
+        end
+        if JogoAtual then
+                break
+        end
 end
 
 local function AbrirTelaJogoAtual()
-	Hub.ClearPage()
-	local moduloJogo = JogoAtual and (JogoAtual.Modulo or JogoAtual.Module)
-	local nomeJogo = JogoAtual and (JogoAtual.Nome or JogoAtual.Name)
+        Hub.ClearPage()
+        local moduloBruto = JogoAtual and (JogoAtual.Modulo or JogoAtual.Module)
+        local moduloJogo = CarregarModulo(moduloBruto)
+        local nomeJogo = JogoAtual and (JogoAtual.Nome or JogoAtual.Name)
 
-	if moduloJogo and typeof(moduloJogo.Init) == "function" then
-		Hub.SetTitle(nomeJogo or "JOGO SUPORTADO")
-		local okInit, errInit = pcall(function()
-			moduloJogo.Init(Hub)
-		end)
-		if not okInit then
-			warn("[FENIX HUB] Erro ao iniciar módulo do jogo:", errInit)
-			Hub.CreateButton({
-				Text = "Erro ao carregar funções do jogo (veja o console)",
-				Tag = "ERRO",
-				AccentColor = C.Red
-			})
-		end
-	else
-		Hub.SetTitle("JOGO NÃO SUPORTADO")
-		Hub.CreateButton({
-			Text = "PlaceId atual: " .. tostring(game.PlaceId) .. " (Sem suporte)",
-			Tag = "INFO",
-			AccentColor = C.Red,
-			Callback = function()
-				if typeof(setclipboard) == "function" then
-					setclipboard(tostring(game.PlaceId))
-					print("[FENIX HUB] PlaceId copiado:", game.PlaceId)
-				end
-			end
-		})
-	end
+        if moduloJogo and typeof(moduloJogo.Init) == "function" then
+                Hub.SetTitle(nomeJogo or "JOGO SUPORTADO")
+                local okInit, errInit = pcall(function()
+                        moduloJogo.Init(Hub)
+                end)
+                if not okInit then
+                        warn("[FENIX HUB] Erro ao iniciar módulo do jogo:", errInit)
+                        Hub.CreateButton({
+                                Text = "Erro ao carregar funções do jogo (veja o console)",
+                                Tag = "ERRO",
+                                AccentColor = C.Red
+                        })
+                end
+        else
+                Hub.SetTitle("JOGO NÃO SUPORTADO")
+                Hub.CreateButton({
+                        Text = "PlaceId atual: " .. tostring(game.PlaceId) .. " (Sem suporte)",
+                        Tag = "INFO",
+                        AccentColor = C.Red,
+                        Callback = function()
+                                if typeof(setclipboard) == "function" then
+                                        setclipboard(tostring(game.PlaceId))
+                                        print("[FENIX HUB] PlaceId copiado:", game.PlaceId)
+                                end
+                        end
+                })
+        end
 end
+
 
 -- [[ MENU E INICIALIZAÇÃO ]]
 CreateSidebarButton("Jogo Atual", AbrirTelaJogoAtual)
