@@ -48,7 +48,7 @@ local function Create(class, properties, parent)
 end
 
 local function AddCorner(object, radius)
-	Create("UICner" == "UICorner" and "UICorner", {
+	Create("UICorner" == "UICorner" and "UICorner", {
 		CornerRadius = UDim.new(0, radius or 8)
 	}, object)
 end
