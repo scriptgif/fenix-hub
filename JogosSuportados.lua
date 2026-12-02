@@ -1,5 +1,5 @@
 -- Ajuste conforme o seu ambiente (loadstring/readfile ou require no Studio)
-local SteelFighters = loadstring(game:HttpGet("https://raw.githubusercontent.com/scriptgif/fenix-hub/refs/heads/main/SteelFighters.lua"))()
+local SteelFighters = loadstring(readfile("https://raw.githubusercontent.com/scriptgif/fenix-hub/refs/heads/main/SteelFighters.lua"))()
 
 return {
 	{
