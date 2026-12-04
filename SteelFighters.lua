@@ -62,7 +62,8 @@ local function GetJunkyardFolder()
     return clientFolder:FindFirstChild("Junkyard")
 end
 
--- Cada metal pode ser uma peça ou um Model com várias peças.
+-- Localiza cada interação ProximityPrompt (tecla E) dentro do Junkyard.
+-- Só considera objetos que realmente tenham um prompt de coleta.
 local function GetMetalTargets()
     local folder = GetJunkyardFolder()
     if not folder then return {} end
@@ -70,23 +71,91 @@ local function GetMetalTargets()
     local targets = {}
     local seen = {}
 
-    for _, obj in ipairs(folder:GetDescendants()) do
-        if obj:IsA("BasePart") then
-            local model = obj:FindFirstAncestorOfClass("Model")
-            local target = obj
+    for _, prompt in ipairs(folder:GetDescendants()) do
+        if prompt:IsA("ProximityPrompt") and prompt.Enabled then
+            local parent = prompt.Parent
+            local part = nil
 
-            if model and model:IsDescendantOf(folder) then
-                target = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true) or obj
+            if parent and parent:IsA("BasePart") then
+                part = parent
+            elseif parent and parent:IsA("Model") then
+                part = parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)
             end
 
-            if target and not seen[target] then
-                seen[target] = true
-                table.insert(targets, target)
+            if not part and parent then
+                local model = parent:FindFirstAncestorOfClass("Model")
+                if model then
+                    part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+                end
+            end
+
+            if part and not seen[prompt] then
+                seen[prompt] = true
+                table.insert(targets, {
+                    Part = part,
+                    Prompt = prompt
+                })
             end
         end
     end
 
     return targets
+end
+
+local function ReturnToSavedBase()
+    if not savedBaseCFrame then return end
+    local _, root = GetCharacterParts()
+    if root then
+        root.CFrame = savedBaseCFrame
+        task.wait(0.4)
+    end
+end
+
+local function CollectWithE(target)
+    local prompt = target and target.Prompt
+    local part = target and target.Part
+
+    if not prompt or not prompt.Parent or not prompt.Enabled then
+        return false
+    end
+
+    local _, root = GetCharacterParts()
+    if not root or not part or not part.Parent then
+        return false
+    end
+
+    -- Posiciona perto do objeto e segura a interação do ProximityPrompt.
+    root.CFrame = part.CFrame + Vector3.new(0, 2.5, 0)
+    task.wait(0.4)
+
+    if not prompt.Parent or not prompt.Enabled then
+        return false
+    end
+
+    local began = pcall(function()
+        prompt:InputHoldBegin()
+    end)
+
+    if not began then
+        warn("[Steel Fighters] Não foi possível iniciar o ProximityPrompt.")
+        return false
+    end
+
+    -- A interação permanece pressionada por 3 segundos (tecla E do prompt).
+    local elapsed = 0
+    while elapsed < 3 do
+        if not autoFarmScrap or not prompt.Parent or not prompt.Enabled then
+            break
+        end
+        task.wait(0.1)
+        elapsed = elapsed + 0.1
+    end
+
+    pcall(function()
+        prompt:InputHoldEnd()
+    end)
+
+    return elapsed >= 3
 end
 
 local function SetAutoScrap(enabled)
@@ -104,7 +173,7 @@ local function SetAutoScrap(enabled)
         return
     end
 
-    -- A posição do jogador ao ativar o recurso é a base de retorno.
+    -- Salva a posição atual como base antes de iniciar o ciclo.
     savedBaseCFrame = root.CFrame
     print("[Steel Fighters] Base salva:", savedBaseCFrame.Position)
 
@@ -118,32 +187,31 @@ local function SetAutoScrap(enabled)
             else
                 local targets = GetMetalTargets()
 
-                for _, metalPart in ipairs(targets) do
-                    if not autoFarmScrap then break end
+                if #targets == 0 then
+                    task.wait(1.5)
+                else
+                    for _, target in ipairs(targets) do
+                        if not autoFarmScrap then break end
 
-                    local _, currentRoot = GetCharacterParts()
-                    if not currentRoot then
-                        task.wait(1)
-                        break
-                    end
+                        local collected = CollectWithE(target)
 
-                    if metalPart and metalPart.Parent then
-                        -- Aproxima o personagem do metal para acionar a coleta por toque.
-                        currentRoot.CFrame = metalPart.CFrame + Vector3.new(0, 2.5, 0)
+                        -- Depois de cada tentativa de coleta, retorna à base.
+                        if autoFarmScrap then
+                            ReturnToSavedBase()
+                        end
+
+                        if collected then
+                            print("[Steel Fighters] Interação de coleta concluída.")
+                        end
+
                         task.wait(0.35)
                     end
                 end
+            end
 
-                -- Volta à posição salva após visitar os metais encontrados.
-                if autoFarmScrap and savedBaseCFrame then
-                    local _, currentRoot = GetCharacterParts()
-                    if currentRoot then
-                        currentRoot.CFrame = savedBaseCFrame
-                    end
-                end
-
-                -- Aguarda novos metais surgirem antes de fazer outra varredura.
-                task.wait(1.5)
+            -- Repete a busca para encontrar os próximos metais que surgirem.
+            if autoFarmScrap then
+                task.wait(1)
             end
         end
     end)
