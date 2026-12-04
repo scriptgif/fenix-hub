@@ -14,9 +14,21 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local LocalPlayer = Players.LocalPlayer
 
 local autoScrapEnabled = false
+local arenaMoveEnabled = false
 local savedBaseCFrame = nil
 local activeTween = nil
 local movementToken = 0
+
+-- Salva a posição inicial assim que o módulo é executado.
+local function SaveInitialBase()
+    local _, _, root = GetCharacter()
+    if root then
+        savedBaseCFrame = root.CFrame
+        print("[Steel Fighters] Posição inicial salva:", savedBaseCFrame.Position)
+        return true
+    end
+    return false
+end
 
 local function GetCharacter()
     local character = LocalPlayer.Character
@@ -193,6 +205,24 @@ local function MoveToNearestPlotArena()
     return TweenTo(nearestPart.CFrame + Vector3.new(0, 4, 0))
 end
 
+local function SetArenaMovement(enabled, Hub)
+    arenaMoveEnabled = enabled == true
+    if not arenaMoveEnabled then
+        StopMovement()
+        if Hub then Hub.Notify("Movimento para a arena interrompido.") end
+        return
+    end
+
+    task.spawn(function()
+        if not arenaMoveEnabled then return end
+        local reached = MoveToNearestPlotArena()
+        if not reached and arenaMoveEnabled and Hub then
+            Hub.Notify("Não foi possível alcançar a arena mais próxima.", true)
+        end
+        arenaMoveEnabled = false
+    end)
+end
+
 local function ReturnToBase()
     if not savedBaseCFrame then return false end
     return TweenTo(savedBaseCFrame)
@@ -305,6 +335,12 @@ function SteelFighters.Init(Hub)
     assert(type(Hub.CreateToggle) == "function", "Hub.CreateToggle não encontrado.")
     assert(type(Hub.ClearPage) == "function", "Hub.ClearPage não encontrado.")
 
+    SaveInitialBase()
+    LocalPlayer.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if not savedBaseCFrame then SaveInitialBase() end
+    end)
+
     Hub.ShowPage("Jogo atual")
     Hub.ClearPage("Jogo atual")
     Hub.SetTitle("JOGO ATUAL")
@@ -321,15 +357,15 @@ function SteelFighters.Init(Hub)
         end
     })
 
-    Hub.CreateButton({
+    Hub.CreateToggle({
         Page = "Jogo atual",
-        Text = "Ir para a arena mais próxima",
-        Description = "Procura Arena nos 12 plots e usa Tween até a mais próxima.",
-        ButtonText = "IR",
-        Callback = function()
-            if not MoveToNearestPlotArena() then
-                Hub.Notify("Não foi possível encontrar ou alcançar uma Arena nos 12 plots.", true)
-            end
+        Text = "Mover para a arena mais próxima",
+        Description = "Compara o CFrame do jogador com as 12 arenas e usa Tween.",
+        DisabledDescription = "Desligado • nenhum movimento para a arena.",
+        EnabledDescription = "Ativo • indo até a arena mais próxima.",
+        AccentColor = Hub.Colors.Orange,
+        Callback = function(enabled)
+            SetArenaMovement(enabled, Hub)
         end
     })
 
