@@ -1,4 +1,4 @@
-# FENIX HUB V3.1
+# FENIX HUB V3.2
 
 Plataforma modular para Roblox, com identidade visual própria e uma biblioteca preparada para receber várias experiências.
 
@@ -8,7 +8,7 @@ Plataforma modular para Roblox, com identidade visual própria e uma biblioteca 
 - `FenixConfig.lua`: identidade e configuração visual.
 - `SteelFighters.lua`: primeiro módulo de jogo integrado à página dinâmica **Jogo atual**.
 
-## Biblioteca de jogos
+## Interface V3.2\n\nO botão flutuante foi redesenhado com gradiente vermelho/laranja, contorno luminoso, identificação FENIX e suporte para arrastar pela tela. Ele acompanha o atalho Insert e reabre o painel minimizado.\n\n## Biblioteca de jogos
 
 A página **Biblioteca** apresenta a experiência detectada e verifica se existe um módulo Fenix compatível com o PlaceId atual.
 
