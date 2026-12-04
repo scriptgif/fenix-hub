@@ -1,5 +1,5 @@
 --========================================================
--- FENIX HUB | V3.2
+-- FENIX HUB | V3.3
 -- Interface reconstruida: navegação, cartões, toggles e sliders
 --========================================================
 
@@ -9,7 +9,7 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local VERSION = "V3.2"
+local VERSION = "V3.3"
 local COLORS = {
     Background = Color3.fromRGB(10, 10, 13),
     Panel = Color3.fromRGB(18, 18, 23),
@@ -161,13 +161,13 @@ Corner(Minimize, 7)
 --========================================================
 local Sidebar = New("Frame", {
     Name = "Sidebar",
+    Visible = false,
     Position = UDim2.fromOffset(12, 96),
     Size = UDim2.new(0, 178, 1, -108),
     BackgroundColor3 = COLORS.Panel,
     BorderSizePixel = 0,
     ZIndex = 2
 }, Main)
-Corner(Sidebar, 10)
 
 local NavLayout = New("UIListLayout", {
     Padding = UDim.new(0, 7),
@@ -182,8 +182,8 @@ New("UIPadding", {
 
 local Content = New("Frame", {
     Name = "Content",
-    Position = UDim2.fromOffset(202, 96),
-    Size = UDim2.new(1, -214, 1, -108),
+    Position = UDim2.fromOffset(12, 96),
+    Size = UDim2.new(1, -24, 1, -108),
     BackgroundColor3 = COLORS.Panel,
     BorderSizePixel = 0,
     ClipsDescendants = true,
@@ -898,11 +898,14 @@ end
 
 _G.FenixLoadCurrentGame = LoadCurrentGame
 
-ShowPage("Início")
-for name, button in pairs(navButtons) do
-    local active = name == "Início"
-    button.BackgroundColor3 = active and COLORS.RedDark or COLORS.Card
-    button.TextColor3 = active and COLORS.White or COLORS.Muted
+-- Painel direto: sem abas laterais ou páginas vazias.
+-- No jogo compatível, carrega apenas as funções disponíveis.
+if isSupportedGame then
+    LoadCurrentGame()
+else
+    ShowPage("Jogo atual")
+    Hub.ClearPage("Jogo atual")
+    AddInfo(currentGamePage, "SEM FUNÇÕES PARA ESTE JOGO", "Ainda não existe um módulo compatível com esta experiência.", COLORS.Orange)
 end
 
-print("[FENIX HUB] V3.2 iniciado.")
+print("[FENIX HUB] V3.3 iniciado.")
