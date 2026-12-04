@@ -74,7 +74,7 @@ local function AddCorner(object, radius)
 end
 
 local function AddStroke(object, color, thickness)
-    Create("UIStroke", {
+    return Create("UIStroke", {
         Color = color or C.Red,
         Thickness = thickness or 1,
         Transparency = 0.2
