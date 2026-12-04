@@ -492,12 +492,12 @@ function SteelFighters.Init(Hub)
         if not savedBaseCFrame then SaveInitialBase() end
     end)
 
-    Hub.ShowPage("Funções")
-    Hub.ClearPage("Funções")
+    Hub.ShowPage("Jogo atual")
+    Hub.ClearPage("Jogo atual")
     Hub.SetTitle("JOGO ATUAL")
 
     Hub.CreateButton({
-        Page = "Funções",
+        Page = "Jogo atual",
         Text = "Ir para o Junkyard",
         Description = "Movimento suave até o ponto Junkyard.",
         ButtonText = "IR",
@@ -516,7 +516,7 @@ function SteelFighters.Init(Hub)
 
     if type(Hub.CreateInfo) == "function" then
         arenaInfo = Hub.CreateInfo({
-            Page = "Funções",
+            Page = "Jogo atual",
             Title = "PLOT ATUAL",
             Description = "Aguardando seleção da arena mais próxima.",
             AccentColor = Hub.Colors.Orange
@@ -524,7 +524,7 @@ function SteelFighters.Init(Hub)
     end
 
     Hub.CreateToggle({
-        Page = "Funções",
+        Page = "Jogo atual",
         Text = "Mover para a arena mais próxima",
         Description = "Compara o CFrame do jogador com as 12 arenas e usa Tween.",
         DisabledDescription = "Desligado • nenhum movimento para a arena.",
@@ -536,7 +536,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateSlider({
-        Page = "Funções",
+        Page = "Jogo atual",
         Text = "Velocidade do Auto Scrap",
         Min = 10,
         Max = 100,
@@ -549,7 +549,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateToggle({
-        Page = "Funções",
+        Page = "Jogo atual",
         Text = "Auto Scrap",
         Description = "Coleta ferro com ProximityPrompt.",
         DisabledDescription = "Desligado • a base será salva ao ativar.",
@@ -561,7 +561,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Funções",
+        Page = "Jogo atual",
         Text = "Salvar base novamente",
         Description = "Atualiza o ponto para onde o Auto Scrap retorna.",
         ButtonText = "SALVAR",
@@ -574,7 +574,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Funções",
+        Page = "Jogo atual",
         Text = "Velocidade normal",
         Description = "Restaura WalkSpeed para 16.",
         ButtonText = "RESETAR",
@@ -584,7 +584,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Funções",
+        Page = "Jogo atual",
         Text = "Velocidade rápida",
         Description = "Define WalkSpeed para 32.",
         ButtonText = "ATIVAR",
