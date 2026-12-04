@@ -1,5 +1,5 @@
 --========================================================
--- FENIX HUB | V4.1
+-- FENIX HUB | V5.0
 -- Interface direta: somente funções do jogo atual.
 -- Layout compacto, responsivo e sem menu lateral.
 --========================================================
@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local VERSION = "V4.1"
+local VERSION = "V5.0"
 local PLACE_ID = 74122653145285
 local MODULE_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
 
@@ -517,7 +517,231 @@ function Hub.Notify(message, isError)
     warn("[FENIX HUB] " .. tostring(message))
 end
 
--- Categorias restauradas; funções específicas serão adicionadas quando estiverem prontas.
+--========================================================
+-- FUNÇÕES UNIVERSAIS REAIS
+--========================================================
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local VirtualUser = game:GetService("VirtualUser")
+local universalConnections = {}
+local function Track(connection)
+    table.insert(universalConnections, connection)
+    return connection
+end
+
+local function CharacterParts()
+    local character = LocalPlayer.Character
+    if not character then return nil end
+    return character, character:FindFirstChildOfClass("Humanoid"), character:FindFirstChild("HumanoidRootPart")
+end
+
+-- MOVIMENTO: sliders aplicam valores e reaplicam após respawn.
+local walkSpeed, jumpPower, noclipEnabled = 16, 50, false
+local originalCollision = {}
+local function ApplyMovement()
+    local character, humanoid = CharacterParts()
+    if not character or not humanoid then return end
+    humanoid.WalkSpeed = walkSpeed
+    humanoid.UseJumpPower = true
+    humanoid.JumpPower = jumpPower
+end
+Track(LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    ApplyMovement()
+end))
+Track(RunService.Stepped:Connect(function()
+    if not noclipEnabled then return end
+    local character = LocalPlayer.Character
+    if not character then return end
+    for _, part in ipairs(character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            if originalCollision[part] == nil then originalCollision[part] = part.CanCollide end
+            part.CanCollide = false
+        end
+    end
+end))
+local function SetNoclip(state)
+    noclipEnabled = state
+    if not state then
+        for part, oldValue in pairs(originalCollision) do
+            if part and part.Parent then part.CanCollide = oldValue end
+        end
+        table.clear(originalCollision)
+    end
+end
+
+Hub.CreateSlider({Page="Movimento",Text="WalkSpeed",Min=8,Max=100,Default=16,Suffix=" studs/s",Callback=function(v)
+    walkSpeed=v; ApplyMovement()
+end})
+Hub.CreateSlider({Page="Movimento",Text="JumpPower",Min=20,Max=150,Default=50,Suffix="",Callback=function(v)
+    jumpPower=v; ApplyMovement()
+end})
+Hub.CreateToggle({Page="Movimento",Text="NoClip",Description="Desativa colisões do personagem local.",Callback=SetNoclip})
+Hub.CreateButton({Page="Movimento",Text="Restaurar movimento",Description="Volta WalkSpeed 16 e JumpPower 50.",ButtonText="RESTAURAR",Callback=function()
+    walkSpeed,jumpPower=16,50; ApplyMovement()
+end})
+
+-- COMBATE: assistência de câmera local com filtros configuráveis.
+local aimEnabled, teamCheck, wallCheck, ignoreDead = false, true, false, true
+local aimPart, fovRadius, smoothness = "Head", 120, 0.18
+local camera = workspace.CurrentCamera
+local fov = New("Frame",{Name="FenixFOV",AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),
+    Size=UDim2.fromOffset(fovRadius*2,fovRadius*2),BackgroundTransparency=1,Visible=false,ZIndex=20},gui)
+Corner(fov,999); Outline(fov,C.Orange,1,0.25)
+local function IsVisible(targetPart, character)
+    if not wallCheck then return true end
+    local origin = workspace.CurrentCamera.CFrame.Position
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {LocalPlayer.Character}
+    local result = workspace:Raycast(origin,targetPart.Position-origin,params)
+    return result and result.Instance and result.Instance:IsDescendantOf(character) or false
+end
+local function GetAimTarget()
+    camera = workspace.CurrentCamera
+    if not camera then return nil end
+    local center = camera.ViewportSize/2
+    local best, bestDistance
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local character = player.Character
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            local part = character:FindFirstChild(aimPart) or character:FindFirstChild("HumanoidRootPart")
+            if part and (not ignoreDead or (humanoid and humanoid.Health>0))
+                and (not teamCheck or LocalPlayer.Team == nil or player.Team ~= LocalPlayer.Team)
+                and IsVisible(part,character) then
+                local point,onScreen = camera:WorldToViewportPoint(part.Position)
+                local distance=(Vector2.new(point.X,point.Y)-center).Magnitude
+                if onScreen and distance<=fovRadius and (not bestDistance or distance<bestDistance) then
+                    best,bestDistance=part,distance
+                end
+            end
+        end
+    end
+    return best
+end
+Track(RunService.RenderStepped:Connect(function()
+    camera=workspace.CurrentCamera
+    if camera then
+        fov.Position=UDim2.fromOffset(camera.ViewportSize.X/2,camera.ViewportSize.Y/2)
+    end
+    if aimEnabled and camera then
+        local target=GetAimTarget()
+        if target then
+            camera.CFrame=camera.CFrame:Lerp(CFrame.lookAt(camera.CFrame.Position,target.Position),smoothness)
+        end
+    end
+end))
+Hub.CreateToggle({Page="Combate",Text="Aimbot suave (câmera)",Description="Ajuste local da câmera ao alvo dentro do FOV.",Callback=function(v)
+    aimEnabled=v; fov.Visible=v
+end})
+Hub.CreateToggle({Page="Combate",Text="Mostrar círculo FOV",Description="Exibe o raio de seleção na tela.",Callback=function(v)
+    fov.Visible=v or aimEnabled
+end})
+Hub.CreateSlider({Page="Combate",Text="Raio FOV",Min=40,Max=400,Default=120,Suffix=" px",Callback=function(v)
+    fovRadius=v; fov.Size=UDim2.fromOffset(v*2,v*2)
+end})
+Hub.CreateSlider({Page="Combate",Text="Suavidade",Min=1,Max=50,Default=18,Suffix="%",Callback=function(v)
+    smoothness=v/100
+end})
+Hub.CreateToggle({Page="Combate",Text="Team Check",Default=true,Callback=function(v) teamCheck=v end})
+Hub.CreateToggle({Page="Combate",Text="Wall Check",Callback=function(v) wallCheck=v end})
+Hub.CreateToggle({Page="Combate",Text="Ignorar mortos",Default=true,Callback=function(v) ignoreDead=v end})
+Hub.CreateButton({Page="Combate",Text="Alternar parte de mira",Description="Alterna entre Head e HumanoidRootPart.",ButtonText="ALTERNAR",Callback=function()
+    aimPart=aimPart=="Head" and "HumanoidRootPart" or "Head"
+    Hub.Notify("Parte de mira: "..aimPart)
+end})
+
+-- VISUAL: Highlight e BillboardGui locais com limpeza automática.
+local espEnabled, showNames, showDistance, showHealth = false, true, true, true
+local espObjects={}
+local function ClearESP()
+    for player,entry in pairs(espObjects) do
+        for _,object in ipairs(entry) do pcall(function() object:Destroy() end) end
+        espObjects[player]=nil
+    end
+end
+local function BuildESP(player)
+    if player==LocalPlayer or not player.Character or espObjects[player] then return end
+    local character=player.Character
+    local highlight=New("Highlight",{Adornee=character,FillColor=C.Orange,OutlineColor=C.Red,FillTransparency=0.78,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},gui)
+    local root=character:FindFirstChild("HumanoidRootPart")
+    local billboard
+    if root then
+        billboard=New("BillboardGui",{Adornee=root,Size=UDim2.fromOffset(150,42),StudsOffset=Vector3.new(0,3,0),AlwaysOnTop=true},gui)
+        local textLabel=New("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,TextColor3=C.White,TextStrokeTransparency=0.25,
+            TextSize=11,Font=Enum.Font.GothamBold,TextWrapped=true},billboard)
+        Track(RunService.RenderStepped:Connect(function()
+            if not espEnabled or not billboard.Parent or not character.Parent then return end
+            local _,hum=CharacterParts()
+            local _,_,myRoot=CharacterParts()
+            local theirHum=character:FindFirstChildOfClass("Humanoid")
+            local theirRoot=character:FindFirstChild("HumanoidRootPart")
+            local parts={}
+            if showNames then table.insert(parts,player.DisplayName) end
+            if showDistance and myRoot and theirRoot then table.insert(parts,math.floor((myRoot.Position-theirRoot.Position).Magnitude).." studs") end
+            if showHealth and theirHum then table.insert(parts,"HP "..math.floor(theirHum.Health)) end
+            textLabel.Text=table.concat(parts," | ")
+        end))
+    end
+    espObjects[player]={highlight,billboard}
+end
+local function RefreshESP()
+    ClearESP()
+    if espEnabled then
+        for _,player in ipairs(Players:GetPlayers()) do BuildESP(player) end
+    end
+end
+Hub.CreateToggle({Page="Visual",Text="Player ESP (Highlight + dados)",Callback=function(v)
+    espEnabled=v; RefreshESP()
+end})
+Hub.CreateToggle({Page="Visual",Text="Mostrar nomes",Default=true,Callback=function(v) showNames=v end})
+Hub.CreateToggle({Page="Visual",Text="Mostrar distância",Default=true,Callback=function(v) showDistance=v end})
+Hub.CreateToggle({Page="Visual",Text="Mostrar vida",Default=true,Callback=function(v) showHealth=v end})
+Track(Players.PlayerAdded:Connect(function(p) if espEnabled then task.wait(1); BuildESP(p) end end))
+Track(Players.PlayerRemoving:Connect(function(p)
+    local entry=espObjects[p]
+    if entry then for _,o in ipairs(entry) do pcall(function() o:Destroy() end) end end
+    espObjects[p]=nil
+end))
+
+-- SETTINGS & SOCIAL.
+local antiAfkConnection
+Hub.CreateToggle({Page="Settings",Text="Anti-AFK",Description="Bloqueia o evento local de inatividade.",Callback=function(v)
+    if antiAfkConnection then antiAfkConnection:Disconnect(); antiAfkConnection=nil end
+    if v then
+        antiAfkConnection=Track(LocalPlayer.Idled:Connect(function()
+            pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
+        end))
+    end
+end})
+Hub.CreateToggle({Page="Settings",Text="FPS Boost",Description="Desativa efeitos visuais locais não essenciais.",Callback=function(v)
+    for _,obj in ipairs(game:GetDescendants()) do
+        if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") then
+            if obj:GetAttribute("FenixOldEnabled")==nil then obj:SetAttribute("FenixOldEnabled",obj.Enabled) end
+            obj.Enabled=not v and obj:GetAttribute("FenixOldEnabled") or false
+        elseif obj:IsA("BasePart") and v then
+            obj.CastShadow=false
+        end
+    end
+    Lighting.GlobalShadows=not v
+    Hub.Notify(v and "Otimizações visuais locais ativadas." or "Efeitos locais restaurados quando possível.")
+end})
+Hub.CreateButton({Page="Settings",Text="Recarregar Fenix Hub",Description="Executa novamente o arquivo principal.",ButtonText="RECARREGAR",Callback=function()
+    gui:Destroy()
+    local source=game:HttpGet("https://raw.githubusercontent.com/scriptgif/fenix-hub/main/main.lua")
+    local fn,err=loadstring(source); assert(fn,err); task.spawn(fn)
+end})
+local discordInvite="https://discord.gg/Vm9DxuDmJm"
+Hub.CreateButton({Page="Redes Sociais",Text="Copiar Discord",Description=discordInvite,ButtonText="COPIAR LINK",Callback=function()
+    local setter=rawget(getgenv and getgenv() or _G,"setclipboard") or rawget(_G,"setclipboard")
+    assert(type(setter)=="function","Este executor não oferece setclipboard.")
+    setter(discordInvite)
+    Hub.Notify("Link do Discord copiado.")
+end})
+Hub.CreateInfo({Page="Redes Sociais",Title="FENIX COMMUNITY",Description="Entre na comunidade: "..discordInvite,AccentColor=C.Orange})
+
+-- Funções universais carregadas antes do módulo específico.
 for _, category in ipairs({"Combate", "Movimento", "Visual", "Settings", "Redes Sociais"}) do
     currentPageContainer = CreatePage(category)
     AddInfo({
@@ -639,4 +863,4 @@ local function LoadGameModule()
 end
 
 task.spawn(LoadGameModule)
-print("[FENIX HUB] V4.0 iniciado.")
+print("[FENIX HUB] V5.0 iniciado.")
