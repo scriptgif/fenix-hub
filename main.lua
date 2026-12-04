@@ -331,6 +331,7 @@ local function AddToggle(parent, options)
     options = options or {}
     local enabled = options.Default == true
     local card = AddCard(parent, 68, enabled and COLORS.Green or COLORS.Red)
+    local cardStroke = card:FindFirstChildOfClass("UIStroke")
     local title = Text(card, options.Text or "Função", 14, COLORS.White, Enum.Font.GothamSemibold)
     title.Position = UDim2.fromOffset(14, 7)
     title.Size = UDim2.new(1, -150, 0, 24)
@@ -368,7 +369,7 @@ local function AddToggle(parent, options)
             stateText.TextXAlignment = Enum.TextXAlignment.Left
             stateText.Position = UDim2.fromOffset(12, 0)
             desc.Text = options.EnabledDescription or "Função ativada"
-            Stroke(card, COLORS.Green, 1, 0.15).Parent = card
+            if cardStroke then cardStroke.Color = COLORS.Green end
         else
             button.BackgroundColor3 = COLORS.Off
             dot.Position = UDim2.fromOffset(7, 7)
@@ -376,6 +377,7 @@ local function AddToggle(parent, options)
             stateText.TextXAlignment = Enum.TextXAlignment.Right
             stateText.Position = UDim2.fromOffset(-12, 0)
             desc.Text = options.DisabledDescription or "Função desativada"
+            if cardStroke then cardStroke.Color = COLORS.Red end
         end
     end
 
