@@ -497,8 +497,18 @@ local function SetAutoScrap(enabled)
     end)
 end
 
+function SteelFighters.Stop()
+    autoScrapEnabled = false
+    arenaMoveEnabled = false
+    activeLoopToken = activeLoopToken + 1
+    arenaRequestId = arenaRequestId + 1
+    StopMovement()
+end
+
 function SteelFighters.Init(Hub)
     assert(type(Hub) == "table", "Hub inválido.")
+    _G.__FENIX_STATE = _G.__FENIX_STATE or {Connections = {}}
+    _G.__FENIX_STATE.Stop = SteelFighters.Stop
     assert(type(Hub.CreateButton) == "function", "Hub.CreateButton não encontrado.")
     assert(type(Hub.CreateToggle) == "function", "Hub.CreateToggle não encontrado.")
     assert(type(Hub.ClearPage) == "function", "Hub.ClearPage não encontrado.")
