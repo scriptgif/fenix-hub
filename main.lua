@@ -1,22 +1,20 @@
-
 --==================================================
--- FENIX HUB | V2.1
--- Interface principal + Sistema de Jogos
+-- FENIX HUB | V2.2
+-- Interface principal + carregamento modular
 --==================================================
 
 -- [[ SERVIÇOS ]]
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- [[ CONFIGURAÇÕES ]]
-local FenixConfig = {
+-- [[ CARREGAR CONFIGURAÇÃO EXTERNA ]]
+local CONFIG_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/FenixConfig.lua"
+local DEFAULT_CONFIG = {
     Name = "FENIX HUB",
-    Version = "V2.1",
+    Version = "V2.2",
     MenuVisible = true,
-
     Theme = {
         Background = Color3.fromRGB(15, 12, 16),
         Panel = Color3.fromRGB(25, 20, 27),
@@ -28,58 +26,50 @@ local FenixConfig = {
     }
 }
 
+local FenixConfig = DEFAULT_CONFIG
+local configLoader = loadstring or load
+if type(configLoader) == "function" then
+    local ok, result = pcall(function()
+        local source = game:HttpGet(CONFIG_URL)
+        local chunk = assert(configLoader(source))
+        return chunk()
+    end)
+    if ok and type(result) == "table" and type(result.Theme) == "table" then
+        FenixConfig = result
+    else
+        warn("[FENIX HUB] Não foi possível carregar FenixConfig.lua; usando padrão.")
+    end
+else
+    warn("[FENIX HUB] loadstring indisponível; usando configuração padrão.")
+end
+
 local C = FenixConfig.Theme
 
---==================================================
--- JOGOS SUPORTADOS
---==================================================
-
+-- [[ JOGOS SUPORTADOS ]]
 local JogosSuportados = {
-
     {
         Name = "Steel Fighters",
         Id = {74122653145285},
         ScriptUrl = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
-    },
-
-    -- NOVOS JOGOS:
-    -- {
-    --     Name = "Nome do jogo",
-    --     Id = {123456789},
-    --     ScriptUrl = "URL_DO_SCRIPT"
-    -- },
-
+    }
 }
 
---==================================================
--- LIMPAR INTERFACE ANTIGA
---==================================================
-
+-- [[ LIMPAR INTERFACE ANTIGA ]]
 local OldGui = PlayerGui:FindFirstChild("FenixHub")
+if OldGui then OldGui:Destroy() end
 
-if OldGui then
-    OldGui:Destroy()
-end
-
---==================================================
--- FUNÇÕES DE INTERFACE
---==================================================
-
+-- [[ FUNÇÕES DE INTERFACE ]]
 local function Create(class, properties, parent)
     local object = Instance.new(class)
-
     for property, value in pairs(properties or {}) do
         object[property] = value
     end
-
     object.Parent = parent
     return object
 end
 
 local function AddCorner(object, radius)
-    Create("UICorner", {
-        CornerRadius = UDim.new(0, radius or 8)
-    }, object)
+    Create("UICorner", {CornerRadius = UDim.new(0, radius or 8)}, object)
 end
 
 local function AddStroke(object, color, thickness)
@@ -90,20 +80,14 @@ local function AddStroke(object, color, thickness)
     }, object)
 end
 
---==================================================
--- SCREEN GUI
---==================================================
-
+-- [[ SCREEN GUI ]]
 local ScreenGui = Create("ScreenGui", {
     Name = "FenixHub",
     ResetOnSpawn = false,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 }, PlayerGui)
 
---==================================================
--- JANELA PRINCIPAL
---==================================================
-
+-- [[ JANELA PRINCIPAL ]]
 local MainFrame = Create("Frame", {
     Name = "MainFrame",
     Size = UDim2.fromOffset(760, 500),
@@ -112,21 +96,29 @@ local MainFrame = Create("Frame", {
     BorderSizePixel = 0,
     ClipsDescendants = true
 }, ScreenGui)
-
 AddCorner(MainFrame, 15)
 AddStroke(MainFrame, C.Red, 1.5)
 
---==================================================
--- CABEÇALHO
---==================================================
+-- [[ ESCALA RESPONSIVA ]]
+local UIScale = Create("UIScale", {Scale = 1}, MainFrame)
+local function UpdateScale()
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+    local viewport = camera.ViewportSize
+    UIScale.Scale = math.clamp(math.min(viewport.X / 790, viewport.Y / 530), 0.55, 1)
+end
+UpdateScale()
+if workspace.CurrentCamera then
+    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(UpdateScale)
+end
 
+-- [[ CABEÇALHO ]]
 local Header = Create("Frame", {
     Name = "Header",
     Size = UDim2.new(1, 0, 0, 86),
     BackgroundColor3 = Color3.fromRGB(28, 12, 18),
     BorderSizePixel = 0
 }, MainFrame)
-
 AddCorner(Header, 15)
 
 Create("TextLabel", {
@@ -145,7 +137,7 @@ Create("TextLabel", {
     Size = UDim2.fromOffset(300, 22),
     Position = UDim2.fromOffset(25, 52),
     BackgroundTransparency = 1,
-    Text = "VOE MAIS ALTO • " .. FenixConfig.Version,
+    Text = "VOE MAIS ALTO • " .. tostring(FenixConfig.Version),
     TextColor3 = C.Orange,
     Font = Enum.Font.GothamSemibold,
     TextSize = 11,
@@ -169,13 +161,40 @@ local CloseButton = Create("TextButton", {
     TextSize = 20,
     Font = Enum.Font.GothamBold
 }, Header)
-
 AddCorner(CloseButton, 7)
 
---==================================================
--- MENU LATERAL
---==================================================
+-- [[ ARRASTAR JANELA ]]
+local dragging, dragInput, dragStart, startPosition
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPosition = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+Header.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input == dragInput then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(
+            startPosition.X.Scale, startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
 
+-- [[ MENU LATERAL ]]
 local Sidebar = Create("Frame", {
     Name = "Sidebar",
     Position = UDim2.fromOffset(12, 98),
@@ -183,24 +202,18 @@ local Sidebar = Create("Frame", {
     BackgroundColor3 = C.Panel,
     BorderSizePixel = 0
 }, MainFrame)
-
 AddCorner(Sidebar, 10)
-
 Create("UIListLayout", {
     Padding = UDim.new(0, 6),
     SortOrder = Enum.SortOrder.LayoutOrder
 }, Sidebar)
-
 Create("UIPadding", {
     PaddingTop = UDim.new(0, 10),
     PaddingLeft = UDim.new(0, 10),
     PaddingRight = UDim.new(0, 10)
 }, Sidebar)
 
---==================================================
--- ÁREA DE CONTEÚDO
---==================================================
-
+-- [[ ÁREA DE CONTEÚDO ]]
 local Content = Create("Frame", {
     Name = "Content",
     Position = UDim2.fromOffset(180, 98),
@@ -208,7 +221,6 @@ local Content = Create("Frame", {
     BackgroundColor3 = C.Panel,
     BorderSizePixel = 0
 }, MainFrame)
-
 AddCorner(Content, 10)
 
 local PageTitle = Create("TextLabel", {
@@ -229,7 +241,8 @@ local Page = Create("ScrollingFrame", {
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 3,
-    CanvasSize = UDim2.new()
+    CanvasSize = UDim2.new(),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y
 }, Content)
 
 local PageLayout = Create("UIListLayout", {
@@ -237,17 +250,7 @@ local PageLayout = Create("UIListLayout", {
     SortOrder = Enum.SortOrder.LayoutOrder
 }, Page)
 
-PageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    Page.CanvasSize = UDim2.fromOffset(
-        0,
-        PageLayout.AbsoluteContentSize.Y + 8
-    )
-end)
-
---==================================================
--- BOTÃO FLUTUANTE
---==================================================
-
+-- [[ BOTÃO FLUTUANTE ]]
 local FloatingButton = Create("TextButton", {
     Name = "FenixButton",
     Size = UDim2.fromOffset(54, 54),
@@ -258,27 +261,20 @@ local FloatingButton = Create("TextButton", {
     TextColor3 = C.White,
     Visible = false
 }, ScreenGui)
-
 AddCorner(FloatingButton, 27)
 AddStroke(FloatingButton, C.Red, 2)
 
---==================================================
--- CONTROLE DO MENU
---==================================================
-
+-- [[ CONTROLE DO MENU ]]
 CloseButton.MouseButton1Click:Connect(function()
     MainFrame.Visible = false
     FloatingButton.Visible = true
 end)
-
 FloatingButton.MouseButton1Click:Connect(function()
     MainFrame.Visible = true
     FloatingButton.Visible = false
 end)
-
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed then return end
-
     if input.KeyCode == Enum.KeyCode.Insert then
         FenixConfig.MenuVisible = not FenixConfig.MenuVisible
         MainFrame.Visible = FenixConfig.MenuVisible
@@ -286,10 +282,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
     end
 end)
 
---==================================================
--- API DO HUB
---==================================================
-
+-- [[ API DO HUB ]]
 local Hub = {
     Config = FenixConfig,
     Colors = C,
@@ -301,33 +294,29 @@ local Hub = {
 
 function Hub.ClearPage()
     for _, child in ipairs(Page:GetChildren()) do
-        if not child:IsA("UIListLayout")
-        and not child:IsA("UIPadding") then
+        if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
             child:Destroy()
         end
     end
 end
 
-function Hub.SetTitle(text)
-    PageTitle.Text = string.upper(tostring(text or "FENIX HUB"))
+function Hub.SetTitle(value)
+    PageTitle.Text = string.upper(tostring(value or "FENIX HUB"))
 end
 
 function Hub.CreateButton(options)
     options = options or {}
-
     local parent = options.Parent or Page
     local accent = options.AccentColor or C.Orange
-
-    local Card = Create("Frame", {
+    local card = Create("Frame", {
         Size = UDim2.new(1, -6, 0, 46),
         BackgroundColor3 = C.Card,
         BorderSizePixel = 0
     }, parent)
+    AddCorner(card, 8)
+    AddStroke(card, accent, 1)
 
-    AddCorner(Card, 8)
-    AddStroke(Card, accent, 1)
-
-    local Tag = Create("TextLabel", {
+    local tag = Create("TextLabel", {
         Size = UDim2.fromOffset(64, 24),
         Position = UDim2.fromOffset(10, 11),
         BackgroundColor3 = C.Background,
@@ -335,11 +324,10 @@ function Hub.CreateButton(options)
         TextColor3 = accent,
         Font = Enum.Font.GothamBold,
         TextSize = 11
-    }, Card)
+    }, card)
+    AddCorner(tag, 6)
 
-    AddCorner(Tag, 6)
-
-    local Button = Create("TextButton", {
+    local button = Create("TextButton", {
         Size = UDim2.new(1, -86, 1, 0),
         Position = UDim2.fromOffset(82, 0),
         BackgroundTransparency = 1,
@@ -348,21 +336,20 @@ function Hub.CreateButton(options)
         Font = Enum.Font.GothamSemibold,
         TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left
-    }, Card)
+    }, card)
 
-    Button.MouseButton1Click:Connect(function()
+    button.MouseButton1Click:Connect(function()
         if typeof(options.Callback) == "function" then
-            options.Callback()
+            local ok, err = pcall(options.Callback)
+            if not ok then
+                warn("[FENIX HUB] Erro no botão:", err)
+            end
         end
     end)
-
-    return Button
+    return button
 end
 
---==================================================
--- MENU LATERAL
---==================================================
-
+-- [[ MENU LATERAL ]]
 local function CreateSidebarButton(text, onClick)
     local btn = Create("TextButton", {
         Size = UDim2.new(1, 0, 0, 36),
@@ -372,94 +359,120 @@ local function CreateSidebarButton(text, onClick)
         Font = Enum.Font.GothamSemibold,
         TextSize = 13
     }, Sidebar)
-
     AddCorner(btn, 7)
     AddStroke(btn, C.Red, 1)
-
     btn.MouseButton1Click:Connect(onClick)
-
     return btn
 end
 
---==================================================
--- IDENTIFICAÇÃO DO JOGO
---==================================================
-
-local JogoAtual = nil
+-- [[ IDENTIFICAÇÃO DO JOGO ]]
+local JogoAtual
 local PlaceIdAtual = tonumber(game.PlaceId)
-
 for _, item in ipairs(JogosSuportados) do
-    local idJogo = item.Id or item.PlaceId
-
-    if type(idJogo) == "table" then
-        for _, subId in ipairs(idJogo) do
-            if tonumber(subId) == PlaceIdAtual then
-                JogoAtual = item
-                break
-            end
+    local ids = item.Id or item.PlaceId
+    if type(ids) ~= "table" then ids = {ids} end
+    for _, id in ipairs(ids) do
+        if tonumber(id) == PlaceIdAtual then
+            JogoAtual = item
+            break
         end
-    elseif tonumber(idJogo) == PlaceIdAtual then
-        JogoAtual = item
     end
-
-    if JogoAtual then
-        break
-    end
+    if JogoAtual then break end
 end
 
---==================================================
--- ABRIR TELA DO JOGO
---==================================================
-
-local function AbrirTelaJogoAtual()
+-- [[ CARREGAR MÓDULO DO JOGO ]]
+local moduloCarregado = false
+local function CarregarModuloJogo()
+    if moduloCarregado then
+        Hub.SetTitle(JogoAtual.Name .. " • CARREGADO")
+        return
+    end
 
     Hub.ClearPage()
+    Hub.SetTitle("CARREGANDO " .. string.upper(JogoAtual.Name))
 
+    local loader = loadstring or load
+    if type(loader) ~= "function" then
+        Hub.CreateButton({
+            Text = "Este ambiente não oferece suporte a loadstring.",
+            Tag = "ERRO",
+            AccentColor = C.Red
+        })
+        return
+    end
+
+    local ok, moduleOrError = pcall(function()
+        local source = game:HttpGet(JogoAtual.ScriptUrl)
+        local chunk = assert(loader(source))
+        return chunk()
+    end)
+
+    if not ok or type(moduleOrError) ~= "table"
+    or type(moduleOrError.Init) ~= "function" then
+        Hub.SetTitle("FALHA AO CARREGAR")
+        Hub.CreateButton({
+            Text = "Não foi possível iniciar o módulo. Verifique a URL e o console.",
+            Tag = "ERRO",
+            AccentColor = C.Red
+        })
+        warn("[FENIX HUB] Falha no módulo:", moduleOrError)
+        return
+    end
+
+    local initOk, initError = pcall(function()
+        moduleOrError.Init(Hub)
+    end)
+    if not initOk then
+        Hub.SetTitle("ERRO NA INICIALIZAÇÃO")
+        Hub.CreateButton({
+            Text = "O módulo apresentou um erro durante Init().",
+            Tag = "ERRO",
+            AccentColor = C.Red
+        })
+        warn("[FENIX HUB] Erro em Init():", initError)
+        return
+    end
+
+    moduloCarregado = true
+    Hub.SetTitle(JogoAtual.Name)
+end
+
+-- [[ TELA DO JOGO ATUAL ]]
+local function AbrirTelaJogoAtual()
+    Hub.ClearPage()
     if not JogoAtual then
-
         Hub.SetTitle("JOGO NÃO SUPORTADO")
-
         Hub.CreateButton({
             Text = "PlaceId: " .. tostring(game.PlaceId),
             Tag = "INFO",
             AccentColor = C.Red
         })
-
         Hub.CreateButton({
-            Text = "Copiar PlaceId",
-            Tag = "COPIAR",
+            Text = "Copiar PlaceId pelo console",
+            Tag = "INFO",
+            AccentColor = C.Orange,
             Callback = function()
-                if typeof(setclipboard) == "function" then
-                    setclipboard(tostring(game.PlaceId))
-                end
+                print("FENIX HUB PlaceId:", tostring(game.PlaceId))
             end
         })
-
         return
     end
 
-    Hub.SetTitle(JogoAtual.Name or "JOGO SUPORTADO")
-
+    Hub.SetTitle(JogoAtual.Name)
     Hub.CreateButton({
-        Text = JogoAtual.Name,
+        Text = JogoAtual.Name .. " está na lista de jogos.",
         Tag = "SUPORTADO",
         AccentColor = C.Orange
     })
-
     Hub.CreateButton({
-        Text = "Script configurado",
-        Tag = "INFO",
-        AccentColor = C.Orange
+        Text = "Carregar funções de " .. JogoAtual.Name,
+        Tag = "INICIAR",
+        AccentColor = C.Red,
+        Callback = CarregarModuloJogo
     })
-
 end
 
---==================================================
--- INICIALIZAÇÃO
---==================================================
-
+-- [[ INICIALIZAÇÃO ]]
 CreateSidebarButton("Jogo Atual", AbrirTelaJogoAtual)
-
 AbrirTelaJogoAtual()
-
-print("🔥 FENIX HUB V2.1 iniciado!")
+print("🔥 FENIX HUB " .. tostring(FenixConfig.Version) .. " iniciado!")
