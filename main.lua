@@ -1,5 +1,5 @@
 --==================================================
--- FENIX HUB | V2.4
+-- FENIX HUB | V2.5
 -- Interface principal + carregamento modular
 --==================================================
 
@@ -13,7 +13,7 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local CONFIG_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/FenixConfig.lua"
 local DEFAULT_CONFIG = {
     Name = "FENIX HUB",
-    Version = "V2.4",
+    Version = "V2.5",
     MenuVisible = true,
     Theme = {
         Background = Color3.fromRGB(15, 12, 16),
@@ -247,8 +247,16 @@ local Page = Create("ScrollingFrame", {
 }, Content)
 
 local PageLayout = Create("UIListLayout", {
-    Padding = UDim.new(0, 8),
+    FillDirection = Enum.FillDirection.Vertical,
+    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+    Padding = UDim.new(0, 12),
     SortOrder = Enum.SortOrder.LayoutOrder
+}, Page)
+Create("UIPadding", {
+    PaddingTop = UDim.new(0, 4),
+    PaddingBottom = UDim.new(0, 8),
+    PaddingLeft = UDim.new(0, 4),
+    PaddingRight = UDim.new(0, 4)
 }, Page)
 
 -- [[ BOTÃO FLUTUANTE ]]
@@ -357,39 +365,51 @@ function Hub.SetTitle(value)
     PageTitle.Text = string.upper(tostring(value or "FENIX HUB"))
 end
 
+local HubButtonOrder = 0
+
 function Hub.CreateButton(options)
     options = options or {}
     local parent = options.Parent or Page
     local accent = options.AccentColor or C.Orange
+    HubButtonOrder = HubButtonOrder + 1
+
     local card = Create("Frame", {
-        Size = UDim2.new(1, -6, 0, 46),
+        Name = "ModuleButton_" .. tostring(HubButtonOrder),
+        Size = UDim2.new(1, -12, 0, 58),
         BackgroundColor3 = C.Card,
-        BorderSizePixel = 0
+        BorderSizePixel = 0,
+        LayoutOrder = HubButtonOrder
     }, parent)
-    AddCorner(card, 8)
+    AddCorner(card, 10)
     AddStroke(card, accent, 1)
 
     local tag = Create("TextLabel", {
-        Size = UDim2.fromOffset(64, 24),
-        Position = UDim2.fromOffset(10, 11),
+        Size = UDim2.fromOffset(72, 26),
+        Position = UDim2.new(0, 12, 0.5, -13),
         BackgroundColor3 = C.Background,
         Text = options.Tag or "MOD",
         TextColor3 = accent,
         Font = Enum.Font.GothamBold,
-        TextSize = 11
+        TextSize = 10,
+        TextWrapped = true
     }, card)
-    AddCorner(tag, 6)
+    AddCorner(tag, 7)
 
     local button = Create("TextButton", {
-        Size = UDim2.new(1, -86, 1, 0),
-        Position = UDim2.fromOffset(82, 0),
-        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -104, 1, -8),
+        Position = UDim2.fromOffset(96, 4),
+        BackgroundColor3 = Color3.fromRGB(45, 34, 47),
+        BackgroundTransparency = 0.15,
         Text = options.Text or "Botão",
         TextColor3 = C.White,
         Font = Enum.Font.GothamSemibold,
         TextSize = 14,
-        TextXAlignment = Enum.TextXAlignment.Left
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        AutoButtonColor = true
     }, card)
+    AddCorner(button, 8)
 
     button.Activated:Connect(function()
         button.TextColor3 = accent
@@ -408,6 +428,7 @@ function Hub.CreateButton(options)
             end
         end)
     end)
+
     return button
 end
 
