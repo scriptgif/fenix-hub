@@ -1,5 +1,5 @@
 --==================================================
--- FENIX HUB | V2.5
+-- FENIX HUB | V2.6
 -- Interface principal + carregamento modular
 --==================================================
 
@@ -13,7 +13,7 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local CONFIG_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/FenixConfig.lua"
 local DEFAULT_CONFIG = {
     Name = "FENIX HUB",
-    Version = "V2.5",
+    Version = "V2.6",
     MenuVisible = true,
     Theme = {
         Background = Color3.fromRGB(15, 12, 16),
@@ -194,6 +194,108 @@ UserInputService.InputChanged:Connect(function(input)
         )
     end
 end)
+
+
+-- [[ CONTROLE VISUAL DE FUNÇÕES ATIVAR/DESATIVAR ]]
+function Hub.CreateToggle(options)
+    options = options or {}
+    local parent = options.Parent or Page
+    local accent = options.AccentColor or C.Orange
+    local enabled = options.Default == true
+    HubButtonOrder = HubButtonOrder + 1
+
+    local card = Create("Frame", {
+        Name = "ModuleToggle_" .. tostring(HubButtonOrder),
+        Size = UDim2.new(1, -12, 0, 66),
+        BackgroundColor3 = C.Card,
+        BorderSizePixel = 0,
+        LayoutOrder = HubButtonOrder
+    }, parent)
+    AddCorner(card, 10)
+    local outline = AddStroke(card, accent, 1)
+
+    local title = Create("TextLabel", {
+        Name = "Title",
+        Position = UDim2.fromOffset(14, 7),
+        Size = UDim2.new(1, -130, 0, 24),
+        BackgroundTransparency = 1,
+        Text = options.Text or "Função",
+        TextColor3 = C.White,
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd
+    }, card)
+
+    local description = Create("TextLabel", {
+        Name = "Description",
+        Position = UDim2.fromOffset(14, 33),
+        Size = UDim2.new(1, -130, 0, 20),
+        BackgroundTransparency = 1,
+        Text = options.Description or "Toque para alterar o estado",
+        TextColor3 = C.Muted,
+        Font = Enum.Font.Gotham,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd
+    }, card)
+
+    local toggle = Create("TextButton", {
+        Name = "ToggleButton",
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(104, 38),
+        BackgroundColor3 = Color3.fromRGB(65, 48, 52),
+        Text = "",
+        AutoButtonColor = false
+    }, card)
+    AddCorner(toggle, 9)
+
+    local status = Create("TextLabel", {
+        Name = "Status",
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        Text = "",
+        TextColor3 = C.White,
+        Font = Enum.Font.GothamBold,
+        TextSize = 11
+    }, toggle)
+
+    local function render()
+        status.Text = enabled and "●  ATIVADO" or "○  DESATIVADO"
+        status.TextColor3 = enabled and Color3.fromRGB(125, 255, 155) or C.Muted
+        toggle.BackgroundColor3 = enabled and Color3.fromRGB(35, 105, 62) or Color3.fromRGB(65, 48, 52)
+        outline.Color = enabled and Color3.fromRGB(65, 190, 105) or accent
+        description.Text = enabled and (options.EnabledDescription or "Função em execução") or (options.DisabledDescription or "Função desligada")
+    end
+
+    local function setEnabled(value)
+        value = value == true
+        if enabled == value then return end
+        enabled = value
+        render()
+        if type(options.Callback) == "function" then
+            local ok, err = pcall(options.Callback, enabled)
+            if not ok then
+                warn("[FENIX HUB] Erro ao alterar função:", err)
+                enabled = not enabled
+                render()
+            end
+        end
+    end
+
+    toggle.Activated:Connect(function()
+        setEnabled(not enabled)
+    end)
+    render()
+
+    return {
+        Set = setEnabled,
+        Get = function() return enabled end,
+        Button = toggle,
+        Card = card
+    }
+end
 
 -- [[ MENU LATERAL ]]
 local Sidebar = Create("Frame", {
