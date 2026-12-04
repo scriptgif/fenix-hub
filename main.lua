@@ -1,5 +1,5 @@
 --========================================================
--- FENIX HUB | V5.0
+-- FENIX HUB | V5.1
 -- Interface direta: somente funções do jogo atual.
 -- Layout compacto, responsivo e sem menu lateral.
 --========================================================
@@ -10,7 +10,17 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local VERSION = "V5.0"
+-- Estado persistente entre execuções: encerra conexões e módulo anterior.
+_G.__FENIX_STATE = _G.__FENIX_STATE or {Connections = {}}
+local previousState = _G.__FENIX_STATE
+if previousState.Stop then pcall(previousState.Stop) end
+for _, connection in ipairs(previousState.Connections or {}) do
+    pcall(function() connection:Disconnect() end)
+end
+previousState.Connections = {}
+previousState.Stop = nil
+
+local VERSION = "V5.1"
 local PLACE_ID = 74122653145285
 local MODULE_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
 
@@ -523,7 +533,7 @@ end
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local VirtualUser = game:GetService("VirtualUser")
-local universalConnections = {}
+local universalConnections = _G.__FENIX_STATE.Connections
 local function Track(connection)
     table.insert(universalConnections, connection)
     return connection
@@ -758,9 +768,9 @@ local floating = New("TextButton", {
     Position = UDim2.new(0, 18, 0.5, -29),
     Size = UDim2.fromOffset(58, 58),
     BackgroundColor3 = C.Red,
-    Text = "F",
+    Text = "FH",
     TextColor3 = C.White,
-    TextSize = 29,
+    TextSize = 20,
     Font = Enum.Font.GothamBlack,
     Visible = false,
     AutoButtonColor = true
@@ -863,4 +873,4 @@ local function LoadGameModule()
 end
 
 task.spawn(LoadGameModule)
-print("[FENIX HUB] V5.0 iniciado.")
+print("[FENIX HUB] V5.1 iniciado.")
