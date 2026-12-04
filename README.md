@@ -1,25 +1,33 @@
-# FENIX HUB V3.0
+# FENIX HUB V3.1
 
-Interface modular para Roblox, reconstruída com tema preto/vermelho e controles organizados.
+Plataforma modular para Roblox, com identidade visual própria e uma biblioteca preparada para receber várias experiências.
 
 ## Arquivos
 
-- `main.lua`: interface, navegação, páginas, controles e carregador.
+- `main.lua`: interface, navegação, biblioteca de jogos e carregador modular.
 - `FenixConfig.lua`: identidade e configuração visual.
-- `SteelFighters.lua`: módulo específico de Steel Fighters.
+- `SteelFighters.lua`: primeiro módulo de jogo integrado à página dinâmica **Jogo atual**.
+
+## Biblioteca de jogos
+
+A página **Biblioteca** apresenta a experiência detectada e verifica se existe um módulo Fenix compatível com o PlaceId atual.
+
+- **Jogo atual**: página única onde aparecem os recursos do jogo em execução.
+- **Módulos independentes**: cada experiência pode ter seu próprio arquivo Lua.
+- **Expansão gradual**: jogos sem módulo cadastrado são identificados, mas não recebem controles fictícios.
+- **Steel Fighters**: primeiro módulo disponível nesta versão.
 
 ## Inicialização
 
-O ponto de entrada é `main.lua`. O carregador baixa `SteelFighters.lua` quando solicitado na aba Steel Fighters. O ambiente precisa permitir requisições HTTP e `loadstring`.
+O ponto de entrada é `main.lua`. O carregador baixa `SteelFighters.lua` somente quando o PlaceId corresponde à experiência cadastrada. O ambiente precisa permitir requisições HTTP e `loadstring`.
 
-## Estrutura visual
+## Outras seções
 
-- Início: avisos e carregamento do módulo.
-- Steel Fighters: movimentos e Auto Scrap.
-- Combate e Visual: páginas preparadas, sem controles falsos.
+- Início: apresentação e acesso à biblioteca.
+- Combate e Visual: páginas preparadas para recursos futuros.
 - Movimento e Player: informações e ajustes de personagem.
 - Settings: configurações da interface.
-- Redes Sociais: convite do Discord.
+- Redes Sociais: convite da comunidade.
 
 ## Auto Scrap
 
