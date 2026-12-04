@@ -1,14 +1,12 @@
 
 --==================================================
 -- FENIX HUB | V2.1
--- Interface principal + Carregador Modular
--- Jogos suportados integrados na main.lua
+-- Interface principal + Sistema de Jogos
 --==================================================
 
 -- [[ SERVIÇOS ]]
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -18,8 +16,6 @@ local FenixConfig = {
     Name = "FENIX HUB",
     Version = "V2.1",
     MenuVisible = true,
-
-    BaseUrl = "https://raw.githubusercontent.com/scriptgif/fenix-hub/refs/heads/main/",
 
     Theme = {
         Background = Color3.fromRGB(15, 12, 16),
@@ -34,14 +30,41 @@ local FenixConfig = {
 
 local C = FenixConfig.Theme
 
--- [[ LIMPAR INTERFACE ANTIGA ]]
+--==================================================
+-- JOGOS SUPORTADOS
+--==================================================
+
+local JogosSuportados = {
+
+    {
+        Name = "Steel Fighters",
+        Id = {74122653145285},
+        ScriptUrl = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
+    },
+
+    -- NOVOS JOGOS:
+    -- {
+    --     Name = "Nome do jogo",
+    --     Id = {123456789},
+    --     ScriptUrl = "URL_DO_SCRIPT"
+    -- },
+
+}
+
+--==================================================
+-- LIMPAR INTERFACE ANTIGA
+--==================================================
+
 local OldGui = PlayerGui:FindFirstChild("FenixHub")
 
 if OldGui then
     OldGui:Destroy()
 end
 
--- [[ FUNÇÕES DE INTERFACE ]]
+--==================================================
+-- FUNÇÕES DE INTERFACE
+--==================================================
+
 local function Create(class, properties, parent)
     local object = Instance.new(class)
 
@@ -67,14 +90,20 @@ local function AddStroke(object, color, thickness)
     }, object)
 end
 
--- [[ SCREEN GUI ]]
+--==================================================
+-- SCREEN GUI
+--==================================================
+
 local ScreenGui = Create("ScreenGui", {
     Name = "FenixHub",
     ResetOnSpawn = false,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 }, PlayerGui)
 
--- [[ JANELA PRINCIPAL ]]
+--==================================================
+-- JANELA PRINCIPAL
+--==================================================
+
 local MainFrame = Create("Frame", {
     Name = "MainFrame",
     Size = UDim2.fromOffset(760, 500),
@@ -87,7 +116,10 @@ local MainFrame = Create("Frame", {
 AddCorner(MainFrame, 15)
 AddStroke(MainFrame, C.Red, 1.5)
 
--- [[ CABEÇALHO ]]
+--==================================================
+-- CABEÇALHO
+--==================================================
+
 local Header = Create("Frame", {
     Name = "Header",
     Size = UDim2.new(1, 0, 0, 86),
@@ -97,7 +129,7 @@ local Header = Create("Frame", {
 
 AddCorner(Header, 15)
 
-local Title = Create("TextLabel", {
+Create("TextLabel", {
     Name = "Title",
     Size = UDim2.fromOffset(300, 42),
     Position = UDim2.fromOffset(22, 10),
@@ -109,7 +141,7 @@ local Title = Create("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left
 }, Header)
 
-local Subtitle = Create("TextLabel", {
+Create("TextLabel", {
     Size = UDim2.fromOffset(300, 22),
     Position = UDim2.fromOffset(25, 52),
     BackgroundTransparency = 1,
@@ -120,7 +152,7 @@ local Subtitle = Create("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left
 }, Header)
 
-local PhoenixIcon = Create("TextLabel", {
+Create("TextLabel", {
     Size = UDim2.fromOffset(50, 50),
     Position = UDim2.new(1, -95, 0, 12),
     BackgroundTransparency = 1,
@@ -128,7 +160,6 @@ local PhoenixIcon = Create("TextLabel", {
     TextSize = 32
 }, Header)
 
--- [[ BOTÃO FECHAR ]]
 local CloseButton = Create("TextButton", {
     Size = UDim2.fromOffset(34, 30),
     Position = UDim2.new(1, -48, 0, 12),
@@ -141,7 +172,10 @@ local CloseButton = Create("TextButton", {
 
 AddCorner(CloseButton, 7)
 
--- [[ MENU LATERAL ]]
+--==================================================
+-- MENU LATERAL
+--==================================================
+
 local Sidebar = Create("Frame", {
     Name = "Sidebar",
     Position = UDim2.fromOffset(12, 98),
@@ -163,7 +197,10 @@ Create("UIPadding", {
     PaddingRight = UDim.new(0, 10)
 }, Sidebar)
 
--- [[ ÁREA DE CONTEÚDO ]]
+--==================================================
+-- ÁREA DE CONTEÚDO
+--==================================================
+
 local Content = Create("Frame", {
     Name = "Content",
     Position = UDim2.fromOffset(180, 98),
@@ -207,7 +244,10 @@ PageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
     )
 end)
 
--- [[ BOTÃO FLUTUANTE ]]
+--==================================================
+-- BOTÃO FLUTUANTE
+--==================================================
+
 local FloatingButton = Create("TextButton", {
     Name = "FenixButton",
     Size = UDim2.fromOffset(54, 54),
@@ -222,7 +262,10 @@ local FloatingButton = Create("TextButton", {
 AddCorner(FloatingButton, 27)
 AddStroke(FloatingButton, C.Red, 2)
 
--- [[ CONTROLE DO MENU ]]
+--==================================================
+-- CONTROLE DO MENU
+--==================================================
+
 CloseButton.MouseButton1Click:Connect(function()
     MainFrame.Visible = false
     FloatingButton.Visible = true
@@ -233,7 +276,6 @@ FloatingButton.MouseButton1Click:Connect(function()
     FloatingButton.Visible = false
 end)
 
--- [[ TECLA INSERT ]]
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed then return end
 
@@ -275,7 +317,6 @@ function Hub.CreateButton(options)
 
     local parent = options.Parent or Page
     local accent = options.AccentColor or C.Orange
-    local tagText = options.Tag or "MOD"
 
     local Card = Create("Frame", {
         Size = UDim2.new(1, -6, 0, 46),
@@ -290,7 +331,7 @@ function Hub.CreateButton(options)
         Size = UDim2.fromOffset(64, 24),
         Position = UDim2.fromOffset(10, 11),
         BackgroundColor3 = C.Background,
-        Text = tagText,
+        Text = options.Tag or "MOD",
         TextColor3 = accent,
         Font = Enum.Font.GothamBold,
         TextSize = 11
@@ -318,6 +359,10 @@ function Hub.CreateButton(options)
     return Button
 end
 
+--==================================================
+-- MENU LATERAL
+--==================================================
+
 local function CreateSidebarButton(text, onClick)
     local btn = Create("TextButton", {
         Size = UDim2.new(1, 0, 0, 36),
@@ -337,95 +382,6 @@ local function CreateSidebarButton(text, onClick)
 end
 
 --==================================================
--- CARREGADOR DE MÓDULOS
---==================================================
-
-local function ExecutarCodigoLua(codigo, origem)
-    if type(codigo) ~= "string" or #codigo == 0 then
-        warn("[FENIX HUB] Código vazio:", origem)
-        return nil
-    end
-
-    local compilado, erro = loadstring(codigo)
-
-    if type(compilado) ~= "function" then
-        warn("[FENIX HUB] Erro de compilação:", erro)
-        return nil
-    end
-
-    local ok, resultado = pcall(compilado)
-
-    if not ok then
-        warn("[FENIX HUB] Erro ao executar:", resultado)
-        return nil
-    end
-
-    return resultado
-end
-
-local function CarregarModulo(modulo)
-    if type(modulo) == "table" then
-        return modulo
-    end
-
-    if type(modulo) == "function" then
-        local ok, resultado = pcall(modulo)
-
-        if ok and type(resultado) == "table" then
-            return resultado
-        end
-
-        return nil
-    end
-
-    if type(modulo) ~= "string" then
-        return nil
-    end
-
-    local url
-
-    if string.match(modulo, "^https?://") then
-        url = modulo
-    else
-        url = FenixConfig.BaseUrl .. string.gsub(modulo, "^/+", "")
-    end
-
-    local ok, codigo = pcall(function()
-        return game:HttpGet(url)
-    end)
-
-    if not ok then
-        warn("[FENIX HUB] Falha no download:", codigo)
-        return nil
-    end
-
-    return ExecutarCodigoLua(codigo, url)
-end
-
---==================================================
--- JOGOS SUPORTADOS
---==================================================
-
-local JogosSuportados = {
-
-    {
-        Name = "Steel Fighters",
-
-        Id = {74122653145285},
-
-        Module = "SteelFighters.lua"
-    },
-
-    -- NOVOS JOGOS:
-    -- {
-    --     Name = "Nome do jogo",
-    --     Id = {123456789},
-    --     Module = "NomeDoModulo.lua"
-    -- },
-
-}
-
---==================================================
 -- IDENTIFICAÇÃO DO JOGO
 --==================================================
 
@@ -433,34 +389,26 @@ local JogoAtual = nil
 local PlaceIdAtual = tonumber(game.PlaceId)
 
 for _, item in ipairs(JogosSuportados) do
-
     local idJogo = item.Id or item.PlaceId
 
     if type(idJogo) == "table" then
-
         for _, subId in ipairs(idJogo) do
-
             if tonumber(subId) == PlaceIdAtual then
                 JogoAtual = item
                 break
             end
-
         end
-
     elseif tonumber(idJogo) == PlaceIdAtual then
-
         JogoAtual = item
-
     end
 
     if JogoAtual then
         break
     end
-
 end
 
 --==================================================
--- ABRIR MÓDULO DO JOGO
+-- ABRIR TELA DO JOGO
 --==================================================
 
 local function AbrirTelaJogoAtual()
@@ -481,11 +429,9 @@ local function AbrirTelaJogoAtual()
             Text = "Copiar PlaceId",
             Tag = "COPIAR",
             Callback = function()
-
                 if typeof(setclipboard) == "function" then
                     setclipboard(tostring(game.PlaceId))
                 end
-
             end
         })
 
@@ -494,37 +440,17 @@ local function AbrirTelaJogoAtual()
 
     Hub.SetTitle(JogoAtual.Name or "JOGO SUPORTADO")
 
-    local moduloJogo = CarregarModulo(
-        JogoAtual.Module or JogoAtual.Modulo
-    )
+    Hub.CreateButton({
+        Text = JogoAtual.Name,
+        Tag = "SUPORTADO",
+        AccentColor = C.Orange
+    })
 
-    if moduloJogo and typeof(moduloJogo.Init) == "function" then
-
-        local ok, erro = pcall(function()
-            moduloJogo.Init(Hub)
-        end)
-
-        if not ok then
-
-            warn("[FENIX HUB] Erro ao iniciar módulo:", erro)
-
-            Hub.CreateButton({
-                Text = "Erro ao iniciar módulo. Consulte o console.",
-                Tag = "ERRO",
-                AccentColor = C.Red
-            })
-
-        end
-
-    else
-
-        Hub.CreateButton({
-            Text = "Não foi possível carregar o módulo.",
-            Tag = "ERRO",
-            AccentColor = C.Red
-        })
-
-    end
+    Hub.CreateButton({
+        Text = "Script configurado",
+        Tag = "INFO",
+        AccentColor = C.Orange
+    })
 
 end
 
