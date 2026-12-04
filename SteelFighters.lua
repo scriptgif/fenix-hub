@@ -8,6 +8,7 @@ local SteelFighters = {
 }
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local autoFarmScrap = false
 local savedBaseCFrame = nil
@@ -39,20 +40,34 @@ local function FindTargetPart(targetName)
     return nil
 end
 
-local function TeleportToPartName(targetName)
+local function TweenCharacterTo(targetCFrame, duration)
     local _, root = GetCharacterParts()
     if not root then
-        warn("[Steel Fighters] Personagem não encontrado para teleporte.")
-        return
+        warn("[Steel Fighters] Personagem não encontrado para movimento.")
+        return false
     end
 
+    local distance = (root.Position - targetCFrame.Position).Magnitude
+    local travelTime = duration or math.clamp(distance / 65, 0.7, 4)
+    local tween = TweenService:Create(
+        root,
+        TweenInfo.new(travelTime, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
+        {CFrame = targetCFrame}
+    )
+
+    tween:Play()
+    local state = tween.Completed:Wait()
+    return state == Enum.PlaybackState.Completed
+end
+
+local function TeleportToPartName(targetName)
     local targetPart = FindTargetPart(targetName)
     if not targetPart then
         warn("[Steel Fighters] Destino não encontrado:", targetName)
         return
     end
 
-    root.CFrame = targetPart.CFrame + Vector3.new(0, 4, 0)
+    TweenCharacterTo(targetPart.CFrame + Vector3.new(0, 4, 0))
 end
 
 -- Retorna a pasta exata onde os metais aparecem.
@@ -106,11 +121,7 @@ end
 
 local function ReturnToSavedBase()
     if not savedBaseCFrame then return end
-    local _, root = GetCharacterParts()
-    if root then
-        root.CFrame = savedBaseCFrame
-        task.wait(0.4)
-    end
+    TweenCharacterTo(savedBaseCFrame)
 end
 
 local function CollectWithE(target)
@@ -126,9 +137,10 @@ local function CollectWithE(target)
         return false
     end
 
-    -- Posiciona perto do objeto e segura a interação do ProximityPrompt.
-    root.CFrame = part.CFrame + Vector3.new(0, 2.5, 0)
-    task.wait(0.4)
+    -- Desloca suavemente até perto do metal antes de interagir.
+    local reached = TweenCharacterTo(part.CFrame + Vector3.new(0, 2.5, 0))
+    if not reached then return false end
+    task.wait(0.25)
 
     if not prompt.Parent or not prompt.Enabled then
         return false
@@ -252,8 +264,8 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Text = "Ir para o Junkyard",
-        Tag = "TP",
+        Text = "Mover até o Junkyard (suave)",
+        Tag = "TWEEN",
         AccentColor = Hub.Colors.Orange,
         Callback = function()
             TeleportToPartName("Junkyard")
@@ -261,8 +273,8 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Text = "Ir para a Arena / Boss",
-        Tag = "ARENA",
+        Text = "Mover até a Arena / Boss (suave)",
+        Tag = "TWEEN",
         AccentColor = Hub.Colors.Red,
         Callback = function()
             TeleportToPartName("ArenaSpawn")
