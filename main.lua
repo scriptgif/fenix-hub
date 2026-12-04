@@ -561,7 +561,7 @@ local function AddNav(name, icon)
 end
 
 AddNav("Início", "⌂")
-AddNav("Steel Fighters", "⚒")
+AddNav("Jogo atual", "⚒")
 AddNav("Combate", "✦")
 AddNav("Movimento", "➤")
 AddNav("Visual", "◉")
@@ -626,14 +626,14 @@ end)
 -- CONTEÚDO PADRÃO
 --========================================================
 local home = CreatePage("Início")
-AddInfo(home, "BEM-VINDO AO FENIX HUB", "Interface V3 reconstruída. Escolha uma seção no menu lateral para ver as funções disponíveis.", COLORS.Orange)
+AddInfo(home, "BEM-VINDO AO FENIX HUB", "Sua central de jogos. Escolha o jogo atual e explore os recursos disponíveis em uma interface moderna.", COLORS.Orange)
 AddInfo(home, "AVISO IMPORTANTE", "Scripts podem causar punições dentro de jogos. Use por sua conta e risco. Teste somente em experiências nas quais você tem autorização.", COLORS.Red)
 AddAction(home, {
-    Text = "Abrir módulo Steel Fighters",
-    Description = "Carrega os controles específicos do jogo atual.",
+    Text = "Abrir jogo atual",
+    Description = "Abre os recursos disponíveis para esta experiência.",
     ButtonText = "CARREGAR",
     Callback = function()
-        ShowPage("Steel Fighters")
+        ShowPage("Jogo atual")
         if _G.FenixLoadSteelFighters then _G.FenixLoadSteelFighters() end
     end
 })
@@ -717,8 +717,8 @@ AddAction(social, {
     end
 })
 
-local gamePage = CreatePage("Steel Fighters")
-AddInfo(gamePage, "STEEL FIGHTERS", "Pressione CARREGAR para iniciar o módulo específico do jogo.", COLORS.Orange)
+local gamePage = CreatePage("Jogo atual")
+AddInfo(gamePage, "JOGO ATUAL", "Os recursos compatíveis com esta experiência aparecem aqui.", COLORS.Orange)
 
 --========================================================
 -- CARREGADOR DO MÓDULO DO JOGO
@@ -728,13 +728,13 @@ local MODULE_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/S
 local moduleLoaded = false
 
 local function LoadSteelFighters()
-    ShowPage("Steel Fighters")
+    ShowPage("Jogo atual")
     if game.PlaceId ~= SUPPORTED_PLACE_ID then
-        Hub.Notify("Este PlaceId não corresponde ao Steel Fighters.", true)
+        Hub.Notify("Este jogo ainda não possui um módulo compatível.", true)
         return
     end
     if moduleLoaded then
-        Hub.Notify("Módulo Steel Fighters já está carregado.")
+        Hub.Notify("Módulo do jogo atual já está carregado.")
         return
     end
     if type(loadstring) ~= "function" then
@@ -742,8 +742,8 @@ local function LoadSteelFighters()
         return
     end
 
-    Hub.ClearPage("Steel Fighters")
-    AddInfo(gamePage, "CARREGANDO MÓDULO", "Obtendo e verificando SteelFighters.lua...", COLORS.Orange)
+    Hub.ClearPage("Jogo atual")
+    AddInfo(gamePage, "CARREGANDO RECURSOS", "Verificando os recursos disponíveis para este jogo...", COLORS.Orange)
 
     local ok, moduleOrError = pcall(function()
         local source = game:HttpGet(MODULE_URL)
@@ -754,7 +754,7 @@ local function LoadSteelFighters()
     end)
 
     if not ok then
-        Hub.ClearPage("Steel Fighters")
+        Hub.ClearPage("Jogo atual")
         AddInfo(gamePage, "FALHA AO CARREGAR", tostring(moduleOrError), COLORS.Red)
         Hub.Notify("Falha ao carregar módulo.", true)
         warn("[FENIX HUB] Download/compilação:", moduleOrError)
@@ -762,7 +762,7 @@ local function LoadSteelFighters()
     end
 
     if type(moduleOrError) ~= "table" or type(moduleOrError.Init) ~= "function" then
-        Hub.ClearPage("Steel Fighters")
+        Hub.ClearPage("Jogo atual")
         AddInfo(gamePage, "MÓDULO INVÁLIDO", "O arquivo não retornou uma tabela com Init(Hub).", COLORS.Red)
         return
     end
@@ -771,14 +771,14 @@ local function LoadSteelFighters()
         moduleOrError.Init(Hub)
     end)
     if not initOk then
-        Hub.ClearPage("Steel Fighters")
+        Hub.ClearPage("Jogo atual")
         AddInfo(gamePage, "ERRO NA INICIALIZAÇÃO", tostring(initError), COLORS.Red)
         warn("[FENIX HUB] Init:", initError)
         return
     end
 
     moduleLoaded = true
-    Hub.Notify("Steel Fighters carregado.")
+    Hub.Notify("Jogo atual carregado.")
 end
 
 _G.FenixLoadSteelFighters = LoadSteelFighters
