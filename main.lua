@@ -642,7 +642,7 @@ local combat = CreatePage("Combate")
 AddInfo(combat, "COMBATE", "Esta seção está preparada para receber funções compatíveis com sua experiência. Nenhum controle fictício será exibido como funcional.", COLORS.Red)
 
 local movement = CreatePage("Movimento")
-AddInfo(movement, "MOVIMENTO", "Os ajustes de velocidade e pulo estão na aba Player. Movimentos entre pontos do Steel Fighters ficam na aba do jogo.", COLORS.Orange)
+AddInfo(movement, "MOVIMENTO", "Os ajustes de velocidade e pulo estão na aba Player. Movimentos entre pontos ficam na aba Jogo atual.", COLORS.Orange)
 
 local visual = CreatePage("Visual")
 AddInfo(visual, "VISUAL", "A seção visual está organizada, mas ainda não possui opções implementadas. Não exibiremos botões que não fazem nada.", COLORS.Red)
