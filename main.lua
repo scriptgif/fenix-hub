@@ -1,5 +1,5 @@
 --========================================================
--- FENIX HUB | V4.0
+-- FENIX HUB | V4.1
 -- Interface direta: somente funções do jogo atual.
 -- Layout compacto, responsivo e sem menu lateral.
 --========================================================
@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local VERSION = "V4.0"
+local VERSION = "V4.1"
 local PLACE_ID = 74122653145285
 local MODULE_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
 
@@ -78,7 +78,7 @@ local main = New("Frame", {
     Name = "Main",
     AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.fromScale(0.5, 0.5),
-    Size = UDim2.fromOffset(760, 500),
+    Size = UDim2.fromOffset(820, 520),
     BackgroundColor3 = C.Background,
     BorderSizePixel = 0,
     ClipsDescendants = true
@@ -91,7 +91,7 @@ local function Resize()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    scale.Scale = math.clamp(math.min(viewport.X / 790, viewport.Y / 540), 0.42, 1)
+    scale.Scale = math.clamp(math.min(viewport.X / 850, viewport.Y / 560), 0.42, 1)
 end
 Resize()
 if workspace.CurrentCamera then
@@ -142,53 +142,133 @@ local minimize = New("TextButton", {
 }, header)
 Corner(minimize, 7)
 
-local sectionTitle = Label(main, "FUNÇÕES DISPONÍVEIS", 14, C.Orange, Enum.Font.GothamBold)
-sectionTitle.Position = UDim2.fromOffset(17, 72)
-sectionTitle.Size = UDim2.new(1, -34, 0, 24)
-
-local content = New("ScrollingFrame", {
-    Name = "Functions",
-    Position = UDim2.fromOffset(12, 103),
-    Size = UDim2.new(1, -24, 1, -115),
+-- Navegação lateral com páginas independentes.
+local sidebar = New("Frame", {
+    Name = "Sidebar",
+    Position = UDim2.fromOffset(12, 76),
+    Size = UDim2.new(0, 150, 1, -88),
     BackgroundColor3 = C.Panel,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = C.Red,
-    CanvasSize = UDim2.new(),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y
+    BorderSizePixel = 0
 }, main)
-Corner(content, 9)
+Corner(sidebar, 9)
 
-local padding = New("UIPadding", {
+local sideLayout = New("UIListLayout", {
+    Padding = UDim.new(0, 7),
+    SortOrder = Enum.SortOrder.LayoutOrder
+}, sidebar)
+New("UIPadding", {
     PaddingTop = UDim.new(0, 10),
-    PaddingBottom = UDim.new(0, 12),
-    PaddingLeft = UDim.new(0, 10),
-    PaddingRight = UDim.new(0, 10)
-}, content)
+    PaddingBottom = UDim.new(0, 10),
+    PaddingLeft = UDim.new(0, 8),
+    PaddingRight = UDim.new(0, 8)
+}, sidebar)
 
-local grid = New("UIGridLayout", {
-    SortOrder = Enum.SortOrder.LayoutOrder,
-    CellPadding = UDim2.fromOffset(9, 9),
-    CellSize = UDim2.new(0.5, -7, 0, 88)
-}, content)
+local sectionTitle = Label(main, "JOGO ATUAL", 14, C.Orange, Enum.Font.GothamBold)
+sectionTitle.Position = UDim2.fromOffset(174, 72)
+sectionTitle.Size = UDim2.new(1, -188, 0, 24)
 
-local function UpdateGrid()
-    local width = content.AbsoluteSize.X
-    if width < 510 then
-        grid.CellSize = UDim2.new(1, -2, 0, 88)
-    else
-        grid.CellSize = UDim2.new(0.5, -7, 0, 88)
+local pageHost = New("Frame", {
+    Name = "PageHost",
+    Position = UDim2.fromOffset(166, 103),
+    Size = UDim2.new(1, -178, 1, -115),
+    BackgroundTransparency = 1
+}, main)
+
+local pages, pageLayouts, navButtons = {}, {}, {}
+local currentPageName = "Jogo atual"
+local currentPageContainer
+
+local function CreatePage(name)
+    if pages[name] then return pages[name] end
+    local page = New("ScrollingFrame", {
+        Name = "Page_" .. name:gsub("%W", ""),
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = C.Panel,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 4,
+        ScrollBarImageColor3 = C.Red,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        Visible = false
+    }, pageHost)
+    Corner(page, 9)
+    local pagePadding = New("UIPadding", {
+        PaddingTop = UDim.new(0, 10),
+        PaddingBottom = UDim.new(0, 12),
+        PaddingLeft = UDim.new(0, 10),
+        PaddingRight = UDim.new(0, 10)
+    }, page)
+    local pageGrid = New("UIGridLayout", {
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        CellPadding = UDim2.fromOffset(9, 9),
+        CellSize = UDim2.new(0.5, -7, 0, 88)
+    }, page)
+    pages[name] = page
+    pageLayouts[name] = {Grid = pageGrid, Padding = pagePadding}
+    page:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        local width = page.AbsoluteSize.X
+        pageGrid.CellSize = width < 510 and UDim2.new(1, -2, 0, 88) or UDim2.new(0.5, -7, 0, 88)
+    end)
+    return page
+end
+
+local function ShowPage(name)
+    local page = CreatePage(name)
+    currentPageName = name
+    currentPageContainer = page
+    for pageName, pageObject in pairs(pages) do
+        pageObject.Visible = pageName == name
+    end
+    sectionTitle.Text = string.upper(name)
+    for buttonName, button in pairs(navButtons) do
+        local selected = buttonName == name
+        button.BackgroundColor3 = selected and C.RedDark or C.Card
+        button.TextColor3 = selected and C.White or C.Muted
     end
 end
-content:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateGrid)
-task.defer(UpdateGrid)
+
+for _, name in ipairs({"Jogo atual", "Combate", "Movimento", "Visual", "Settings", "Redes Sociais"}) do
+    CreatePage(name)
+end
+ShowPage("Jogo atual")
+
+local function AddNav(name, icon, order)
+    local button = New("TextButton", {
+        Name = "Nav_" .. name:gsub("%W", ""),
+        LayoutOrder = order,
+        Size = UDim2.new(1, 0, 0, 39),
+        BackgroundColor3 = C.Card,
+        Text = icon .. "   " .. name,
+        TextColor3 = C.Muted,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        AutoButtonColor = false
+    }, sidebar)
+    Corner(button, 7)
+    New("UIPadding", {PaddingLeft = UDim.new(0, 9)}, button)
+    navButtons[name] = button
+    button.Activated:Connect(function() ShowPage(name) end)
+end
+
+AddNav("Jogo atual", "⚒", 1)
+AddNav("Combate", "✦", 2)
+AddNav("Movimento", "➤", 3)
+AddNav("Visual", "◉", 4)
+AddNav("Settings", "⚙", 5)
+AddNav("Redes Sociais", "◎", 6)
+ShowPage("Jogo atual")
+
+local function SetTargetPage(name)
+    currentPageContainer = CreatePage(name or currentPageName)
+end
 
 local function AddCard(height)
     local card = New("Frame", {
         BackgroundColor3 = C.Card,
         BorderSizePixel = 0,
         ClipsDescendants = true
-    }, content)
+    }, currentPageContainer)
     Corner(card, 8)
     Outline(card, Color3.fromRGB(72, 48, 55), 1, 0.35)
     return card
@@ -395,27 +475,58 @@ local Hub = {
     Colors = C,
     ScreenGui = gui,
     MainFrame = main,
-    Pages = { ["Funções"] = content }
+    Pages = pages
 }
-function Hub.ShowPage(_) end
-function Hub.SetTitle(value)
-    sectionTitle.Text = string.upper(tostring(value or "FUNÇÕES DISPONÍVEIS"))
+function Hub.ShowPage(name)
+    ShowPage(name or "Jogo atual")
 end
-function Hub.ClearPage(_)
-    for _, child in ipairs(content:GetChildren()) do
-        if child ~= grid and child ~= padding then child:Destroy() end
+function Hub.SetTitle(value)
+    sectionTitle.Text = string.upper(tostring(value or currentPageName))
+end
+function Hub.ClearPage(name)
+    local page = CreatePage(name or currentPageName)
+    local layout = pageLayouts[name or currentPageName]
+    for _, child in ipairs(page:GetChildren()) do
+        if child ~= layout.Grid and child ~= layout.Padding then child:Destroy() end
     end
 end
-function Hub.CreateInfo(options) return AddInfo(options) end
-function Hub.CreateButton(options) return AddButton(options) end
-function Hub.CreateToggle(options) return AddToggle(options) end
-function Hub.CreateSlider(options) return AddSlider(options) end
+function Hub.CreateInfo(options)
+    options = options or {}
+    SetTargetPage(options.Page)
+    return AddInfo(options)
+end
+function Hub.CreateButton(options)
+    options = options or {}
+    SetTargetPage(options.Page)
+    return AddButton(options)
+end
+function Hub.CreateToggle(options)
+    options = options or {}
+    SetTargetPage(options.Page)
+    return AddToggle(options)
+end
+function Hub.CreateSlider(options)
+    options = options or {}
+    SetTargetPage(options.Page)
+    return AddSlider(options)
+end
 function Hub.Notify(message, isError)
     status.BackgroundColor3 = isError and C.RedDark or Color3.fromRGB(35, 55, 42)
     statusText.Text = isError and "●  ALERTA" or "●  OK"
     statusText.TextColor3 = isError and C.White or C.Green
     warn("[FENIX HUB] " .. tostring(message))
 end
+
+-- Categorias restauradas; funções específicas serão adicionadas quando estiverem prontas.
+for _, category in ipairs({"Combate", "Movimento", "Visual", "Settings", "Redes Sociais"}) do
+    currentPageContainer = CreatePage(category)
+    AddInfo({
+        Title = "EM DESENVOLVIMENTO",
+        Description = "As funções desta categoria serão organizadas aqui quando forem implementadas.",
+        AccentColor = C.Orange
+    })
+end
+ShowPage("Jogo atual")
 
 -- Botão flutuante para reabrir o painel.
 local floating = New("TextButton", {
