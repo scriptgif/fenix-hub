@@ -1,21 +1,16 @@
---==================================================
--- FENIX HUB | CONFIGURAÇÕES
---==================================================
-
-local FenixConfig = {
+--========================================================
+-- FENIX HUB | CONFIGURAÇÕES V3.0
+--========================================================
+return {
     Name = "FENIX HUB",
-    Version = "V2.3",
-    MenuVisible = true,
-
+    Version = "V3.0",
     Theme = {
-        Background = Color3.fromRGB(15, 12, 16),
-        Panel = Color3.fromRGB(25, 20, 27),
-        Card = Color3.fromRGB(37, 30, 40),
-        Red = Color3.fromRGB(190, 35, 55),
-        Orange = Color3.fromRGB(255, 130, 35),
-        White = Color3.fromRGB(255, 255, 255),
-        Muted = Color3.fromRGB(165, 155, 170)
+        Background = Color3.fromRGB(10, 10, 13),
+        Panel = Color3.fromRGB(18, 18, 23),
+        Card = Color3.fromRGB(27, 27, 34),
+        Red = Color3.fromRGB(225, 35, 55),
+        Orange = Color3.fromRGB(255, 125, 45),
+        White = Color3.fromRGB(245, 243, 245),
+        Muted = Color3.fromRGB(155, 153, 163)
     }
 }
-
-return FenixConfig
