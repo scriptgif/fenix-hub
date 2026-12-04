@@ -19,6 +19,14 @@ local savedBaseCFrame = nil
 local activeTween = nil
 local movementToken = 0
 
+local function GetCharacter()
+    local character = LocalPlayer.Character
+    if not character then return nil, nil, nil end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local root = character:FindFirstChild("HumanoidRootPart")
+    return character, humanoid, root
+end
+
 -- Salva a posição inicial assim que o módulo é executado.
 local function SaveInitialBase()
     local _, _, root = GetCharacter()
@@ -28,14 +36,6 @@ local function SaveInitialBase()
         return true
     end
     return false
-end
-
-local function GetCharacter()
-    local character = LocalPlayer.Character
-    if not character then return nil, nil, nil end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    local root = character:FindFirstChild("HumanoidRootPart")
-    return character, humanoid, root
 end
 
 local function SetWalkSpeed(value)
