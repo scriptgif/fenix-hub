@@ -4,7 +4,7 @@
 
 local FenixConfig = {
     Name = "FENIX HUB",
-    Version = "V2.2",
+    Version = "V2.3",
     MenuVisible = true,
 
     Theme = {
