@@ -22,6 +22,8 @@ local arenaRequestId = 0
 local arenaInfo = nil
 local currentPlotNumber = nil
 local scrapTweenSpeed = 35
+local interactionDuration = 1
+local activeLoopToken = 0
 
 local function GetCharacter()
     local character = LocalPlayer.Character
@@ -123,8 +125,20 @@ local function TweenTo(targetCFrame, speed)
 
     StopMovement()
     local token = movementToken
+    local originalCollision = {}
+    for _, part in ipairs((LocalPlayer.Character):GetDescendants()) do
+        if part:IsA("BasePart") then
+            originalCollision[part] = part.CanCollide
+            part.CanCollide = false
+        end
+    end
+    local function RestoreCollision()
+        for part, value in pairs(originalCollision) do
+            if part and part.Parent then part.CanCollide = value end
+        end
+    end
     local distance = (root.Position - targetCFrame.Position).Magnitude
-    if distance <= 2 then return true end
+    if distance <= 2 then RestoreCollision(); return true end
 
     local duration = math.clamp(distance / (speed or 35), 0.8, 12)
     local tween = TweenService:Create(
@@ -153,6 +167,7 @@ local function TweenTo(targetCFrame, speed)
     if connection then connection:Disconnect() end
     if activeTween == tween then activeTween = nil end
 
+    RestoreCollision()
     if token ~= movementToken then return false end
     if state ~= Enum.PlaybackState.Completed then
         warn("[Steel Fighters] Tween interrompido ou bloqueado pelo jogo.")
@@ -406,9 +421,9 @@ local function HoldPrompt(prompt)
         return false
     end
 
-    -- Configura 1 segundo no prompt local para a interação solicitada.
+    -- Mantém a duração de interação configurada pelo usuário.
     pcall(function()
-        prompt.HoldDuration = 1
+        prompt.HoldDuration = interactionDuration
     end)
 
     local started, startError = pcall(function()
@@ -420,7 +435,7 @@ local function HoldPrompt(prompt)
     end
 
     local elapsed = 0
-    while elapsed < 1 do
+    while elapsed < interactionDuration do
         if not autoScrapEnabled or not prompt.Parent or not prompt.Enabled then
             break
         end
@@ -432,11 +447,13 @@ local function HoldPrompt(prompt)
         prompt:InputHoldEnd()
     end)
 
-    return elapsed >= 1
+    return elapsed >= interactionDuration
 end
 
 local function SetAutoScrap(enabled)
     autoScrapEnabled = enabled == true
+    activeLoopToken = activeLoopToken + 1
+    local loopToken = activeLoopToken
     if not autoScrapEnabled then
         StopMovement()
         print("[Steel Fighters] Auto Scrap desligado.")
@@ -453,7 +470,7 @@ local function SetAutoScrap(enabled)
     print("[Steel Fighters] Base salva:", savedBaseCFrame.Position)
 
     task.spawn(function()
-        while autoScrapEnabled do
+        while autoScrapEnabled and loopToken == activeLoopToken do
             local junkyard = GetJunkyard()
             if not junkyard then
                 warn("[Steel Fighters] Pasta Workspace.Client.Junkyard não encontrada.")
@@ -548,12 +565,53 @@ function SteelFighters.Init(Hub)
         end
     })
 
+    Hub.CreateSlider({
+        Page = "Jogo atual",
+        Text = "Tempo de interação",
+        Min = 0.5,
+        Max = 5,
+        Default = interactionDuration,
+        Suffix = " s",
+        Callback = function(value)
+            interactionDuration = value
+            Hub.Notify("Interação ajustada: " .. tostring(value) .. "s")
+        end
+    })
+
+    Hub.CreateButton({
+        Page = "Jogo atual",
+        Text = "Parar movimento",
+        Description = "Cancela imediatamente o Tween ativo.",
+        ButtonText = "PARAR",
+        Callback = function()
+            autoScrapEnabled = false
+            activeLoopToken = activeLoopToken + 1
+            arenaMoveEnabled = false
+            arenaRequestId = arenaRequestId + 1
+            StopMovement()
+            Hub.Notify("Movimento interrompido.")
+        end
+    })
+
+    Hub.CreateButton({
+        Page = "Jogo atual",
+        Text = "Retornar à base",
+        Description = "Cancela o movimento atual e retorna à base salva.",
+        ButtonText = "VOLTAR",
+        Callback = function()
+            autoScrapEnabled = false
+            activeLoopToken = activeLoopToken + 1
+            StopMovement()
+            if not ReturnToBase() then error("Base não salva ou retorno interrompido.") end
+        end
+    })
+
     Hub.CreateToggle({
         Page = "Jogo atual",
         Text = "Auto Scrap",
         Description = "Coleta ferro com ProximityPrompt.",
         DisabledDescription = "Desligado • a base será salva ao ativar.",
-        EnabledDescription = "Ativo • ferro → segurar E por 1s → base.",
+        EnabledDescription = "Ativo • coleta → interação → retorno à base.",
         AccentColor = Hub.Colors.Orange,
         Callback = function(enabled)
             SetAutoScrap(enabled)
