@@ -1,26 +1,30 @@
-# FENIX HUB
+# FENIX HUB V3.0
 
-Interface modular em Lua para Roblox, com tema preto/vermelho e módulos separados por experiência.
+Interface modular para Roblox, reconstruída com tema preto/vermelho e controles organizados.
 
 ## Arquivos
 
-- `main.lua`: interface, identificação do PlaceId e carregador de módulos.
-- `FenixConfig.lua`: nome, versão e cores do hub.
+- `main.lua`: interface, navegação, páginas, controles e carregador.
+- `FenixConfig.lua`: identidade e configuração visual.
 - `SteelFighters.lua`: módulo específico de Steel Fighters.
 
 ## Inicialização
 
-O ponto de entrada é `main.lua`. O carregador busca a configuração e o módulo de jogo nas URLs Raw deste repositório. O ambiente de execução precisa permitir requisições HTTP e compilação de código Lua (`loadstring`).
+O ponto de entrada é `main.lua`. O carregador baixa `SteelFighters.lua` quando solicitado na aba Steel Fighters. O ambiente precisa permitir requisições HTTP e `loadstring`.
 
-## Adicionar outro jogo
+## Estrutura visual
 
-1. Crie um arquivo Lua que retorne uma tabela.
-2. Inclua `Name`, `PlaceId` e uma função `Init(Hub)`.
-3. Registre o PlaceId e a URL Raw do módulo na tabela `JogosSuportados` em `main.lua`.
-4. Use a API fornecida: `Hub.ClearPage()`, `Hub.SetTitle(text)` e `Hub.CreateButton(options)`.
+- Início: avisos e carregamento do módulo.
+- Steel Fighters: movimentos e Auto Scrap.
+- Combate e Visual: páginas preparadas, sem controles falsos.
+- Movimento e Player: informações e ajustes de personagem.
+- Settings: configurações da interface.
+- Redes Sociais: convite do Discord.
 
-## Observações
+## Auto Scrap
 
-- O módulo deve validar personagens, objetos e destinos antes de usá-los.
-- Os nomes `Junkyard` e `ArenaSpawn` são referências configuráveis e precisam existir no mapa para que os teletransportes funcionem.
-- As funções locais dependem da estrutura atual do jogo e podem precisar de atualização se o jogo mudar.
+O módulo procura `ProximityPrompt` dentro de `Workspace.Client.Junkyard`. Ao ativar, salva a posição atual, tenta mover até o prompt com Tween, mantém a interação por 3 segundos e retorna à base.
+
+## Limitações importantes
+
+O movimento e a interação dependem das regras do servidor e da estrutura real do jogo. Em uma experiência própria, a movimentação e a coleta confiáveis devem ser validadas pelo servidor; alterações locais no cliente não substituem validação server-side.
