@@ -80,6 +80,8 @@ local function GetMetalTargets()
                 part = parent
             elseif parent and parent:IsA("Model") then
                 part = parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)
+            elseif parent then
+                part = parent:FindFirstAncestorWhichIsA("BasePart")
             end
 
             if not part and parent then
@@ -131,6 +133,10 @@ local function CollectWithE(target)
     if not prompt.Parent or not prompt.Enabled then
         return false
     end
+
+    pcall(function()
+        prompt.HoldDuration = 3
+    end)
 
     local began = pcall(function()
         prompt:InputHoldBegin()
