@@ -1,5 +1,5 @@
 --==================================================
--- FENIX HUB | V2.3
+-- FENIX HUB | V2.4
 -- Interface principal + carregamento modular
 --==================================================
 
@@ -13,7 +13,7 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local CONFIG_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/FenixConfig.lua"
 local DEFAULT_CONFIG = {
     Name = "FENIX HUB",
-    Version = "V2.3",
+    Version = "V2.4",
     MenuVisible = true,
     Theme = {
         Background = Color3.fromRGB(15, 12, 16),
@@ -91,8 +91,8 @@ local ScreenGui = Create("ScreenGui", {
 -- [[ JANELA PRINCIPAL ]]
 local MainFrame = Create("Frame", {
     Name = "MainFrame",
-    Size = UDim2.fromOffset(760, 500),
-    Position = UDim2.new(0.5, -380, 0.5, -250),
+    Size = UDim2.fromOffset(780, 520),
+    Position = UDim2.new(0.5, -390, 0.5, -260),
     BackgroundColor3 = C.Background,
     BorderSizePixel = 0,
     ClipsDescendants = true
@@ -106,7 +106,7 @@ local function UpdateScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    UIScale.Scale = math.clamp(math.min(viewport.X / 790, viewport.Y / 530), 0.55, 1)
+    UIScale.Scale = math.clamp(math.min(viewport.X / 810, viewport.Y / 550), 0.55, 1)
 end
 UpdateScale()
 if workspace.CurrentCamera then
@@ -199,7 +199,7 @@ end)
 local Sidebar = Create("Frame", {
     Name = "Sidebar",
     Position = UDim2.fromOffset(12, 98),
-    Size = UDim2.new(0, 158, 1, -110),
+    Size = UDim2.new(0, 170, 1, -110),
     BackgroundColor3 = C.Panel,
     BorderSizePixel = 0
 }, MainFrame)
@@ -217,8 +217,8 @@ Create("UIPadding", {
 -- [[ ÁREA DE CONTEÚDO ]]
 local Content = Create("Frame", {
     Name = "Content",
-    Position = UDim2.fromOffset(180, 98),
-    Size = UDim2.new(1, -192, 1, -110),
+    Position = UDim2.fromOffset(192, 98),
+    Size = UDim2.new(1, -204, 1, -110),
     BackgroundColor3 = C.Panel,
     BorderSizePixel = 0
 }, MainFrame)
@@ -254,25 +254,77 @@ local PageLayout = Create("UIListLayout", {
 -- [[ BOTÃO FLUTUANTE ]]
 local FloatingButton = Create("TextButton", {
     Name = "FenixButton",
-    Size = UDim2.fromOffset(54, 54),
-    Position = UDim2.new(0, 16, 0.5, -27),
-    BackgroundColor3 = C.Background,
-    Text = "🔥",
-    TextSize = 27,
+    Size = UDim2.fromOffset(64, 64),
+    Position = UDim2.new(0, 18, 0.5, -32),
+    BackgroundColor3 = Color3.fromRGB(35, 15, 20),
+    Text = "🐦‍🔥",
+    TextSize = 31,
     TextColor3 = C.White,
     Visible = false
 }, ScreenGui)
-AddCorner(FloatingButton, 27)
-AddStroke(FloatingButton, C.Red, 2)
+AddCorner(FloatingButton, 32)
+AddStroke(FloatingButton, C.Orange, 2)
+Create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(95, 20, 28)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(22, 12, 20))
+    }),
+    Rotation = 45
+}, FloatingButton)
+Create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 12),
+    Position = UDim2.new(0, 0, 1, -13),
+    BackgroundTransparency = 1,
+    Text = "FENIX",
+    TextColor3 = C.Orange,
+    Font = Enum.Font.GothamBold,
+    TextSize = 7
+}, FloatingButton)
 
 -- [[ CONTROLE DO MENU ]]
 CloseButton.Activated:Connect(function()
     MainFrame.Visible = false
     FloatingButton.Visible = true
 end)
-FloatingButton.Activated:Connect(function()
-    MainFrame.Visible = true
-    FloatingButton.Visible = false
+-- O botão flutuante também pode ser arrastado no PC e no celular.
+local floatDragging = false
+local floatMoved = false
+local floatStart, floatPosition
+local floatInput
+FloatingButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        floatDragging = true
+        floatMoved = false
+        floatStart = input.Position
+        floatPosition = FloatingButton.Position
+        floatInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if not floatDragging then return end
+    if input == floatInput or input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - floatStart
+        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+            floatMoved = true
+        end
+        if floatMoved then
+            FloatingButton.Position = UDim2.new(
+                floatPosition.X.Scale, floatPosition.X.Offset + delta.X,
+                floatPosition.Y.Scale, floatPosition.Y.Offset + delta.Y
+            )
+        end
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if floatDragging and (input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch) then
+        floatDragging = false
+        if not floatMoved then
+            MainFrame.Visible = true
+            FloatingButton.Visible = false
+        end
+    end
 end)
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed then return end
@@ -494,7 +546,172 @@ local function AbrirTelaJogoAtual()
     })
 end
 
--- [[ INICIALIZAÇÃO ]]
-CreateSidebarButton("Jogo Atual", AbrirTelaJogoAtual)
-AbrirTelaJogoAtual()
+-- [[ ABA PLAYER: SLIDERS DE VELOCIDADE E PULO ]]
+local PlayerSettings = {
+    Speed = 16,
+    Jump = 50
+}
+
+local function GetHumanoid()
+    local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    return character:FindFirstChildOfClass("Humanoid")
+end
+
+local function ApplyPlayerSettings()
+    local humanoid = GetHumanoid()
+    if not humanoid then return end
+    humanoid.WalkSpeed = PlayerSettings.Speed
+    pcall(function()
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = PlayerSettings.Jump
+    end)
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    ApplyPlayerSettings()
+end)
+
+local function CreateSlider(title, minimum, maximum, initial, suffix, callback)
+    local card = Create("Frame", {
+        Size = UDim2.new(1, -6, 0, 82),
+        BackgroundColor3 = C.Card,
+        BorderSizePixel = 0
+    }, Page)
+    AddCorner(card, 10)
+    AddStroke(card, Color3.fromRGB(105, 48, 55), 1)
+
+    local label = Create("TextLabel", {
+        Position = UDim2.fromOffset(14, 8),
+        Size = UDim2.new(1, -100, 0, 22),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = C.White,
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Left
+    }, card)
+    local valueLabel = Create("TextLabel", {
+        Position = UDim2.new(1, -86, 0, 8),
+        Size = UDim2.fromOffset(72, 22),
+        BackgroundTransparency = 1,
+        Text = tostring(initial) .. suffix,
+        TextColor3 = C.Orange,
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Right
+    }, card)
+
+    local track = Create("Frame", {
+        Position = UDim2.new(0, 14, 0, 48),
+        Size = UDim2.new(1, -28, 0, 8),
+        BackgroundColor3 = Color3.fromRGB(65, 53, 65),
+        BorderSizePixel = 0
+    }, card)
+    AddCorner(track, 5)
+    local fill = Create("Frame", {
+        Size = UDim2.new((initial - minimum) / (maximum - minimum), 0, 1, 0),
+        BackgroundColor3 = C.Red,
+        BorderSizePixel = 0
+    }, track)
+    AddCorner(fill, 5)
+    local knob = Create("Frame", {
+        Size = UDim2.fromOffset(18, 18),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new((initial - minimum) / (maximum - minimum), 0, 0.5, 0),
+        BackgroundColor3 = C.Orange,
+        BorderSizePixel = 0,
+        ZIndex = 3
+    }, track)
+    AddCorner(knob, 9)
+    AddStroke(knob, C.White, 1)
+
+    local sliding = false
+    local function SetFromX(x)
+        local width = math.max(track.AbsoluteSize.X, 1)
+        local alpha = math.clamp((x - track.AbsolutePosition.X) / width, 0, 1)
+        local value = math.floor(minimum + (maximum - minimum) * alpha + 0.5)
+        local normalized = (value - minimum) / (maximum - minimum)
+        fill.Size = UDim2.new(normalized, 0, 1, 0)
+        knob.Position = UDim2.new(normalized, 0, 0.5, 0)
+        valueLabel.Text = tostring(value) .. suffix
+        callback(value)
+    end
+
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            sliding = true
+            SetFromX(input.Position.X)
+        end
+    end)
+    knob.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            sliding = true
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
+            SetFromX(input.Position.X)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            sliding = false
+        end
+    end)
+end
+
+local function AbrirAbaPlayer()
+    Hub.ClearPage()
+    Hub.SetTitle("PLAYER • MOVIMENTO")
+    Hub.CreateButton({
+        Text = "Ajuste os controles arrastando as barras abaixo.",
+        Tag = "PLAYER",
+        AccentColor = C.Orange
+    })
+    CreateSlider("Velocidade (WalkSpeed)", 16, 100, PlayerSettings.Speed, " u", function(value)
+        PlayerSettings.Speed = value
+        ApplyPlayerSettings()
+    end)
+    CreateSlider("Pulo (JumpPower)", 50, 150, PlayerSettings.Jump, " u", function(value)
+        PlayerSettings.Jump = value
+        ApplyPlayerSettings()
+    end)
+    Hub.CreateButton({
+        Text = "Restaurar velocidade e pulo padrão",
+        Tag = "RESET",
+        AccentColor = C.Red,
+        Callback = function()
+            PlayerSettings.Speed = 16
+            PlayerSettings.Jump = 50
+            ApplyPlayerSettings()
+            AbrirAbaPlayer()
+        end
+    })
+end
+
+-- [[ INICIALIZAÇÃO E NAVEGAÇÃO ]]
+local function AbrirInicio()
+    Hub.ClearPage()
+    Hub.SetTitle("INÍCIO")
+    Hub.CreateButton({
+        Text = "Bem-vindo ao Fenix Hub. Selecione uma aba ao lado.",
+        Tag = "FENIX",
+        AccentColor = C.Orange
+    })
+    Hub.CreateButton({
+        Text = "Abra Player para ajustar velocidade e pulo.",
+        Tag = "DICA",
+        AccentColor = C.Red
+    })
+end
+
+CreateSidebarButton("⌂  Início", AbrirInicio)
+CreateSidebarButton("◈  Jogo Atual", AbrirTelaJogoAtual)
+CreateSidebarButton("♟  Player", AbrirAbaPlayer)
+AbrirInicio()
 print("🔥 FENIX HUB " .. tostring(FenixConfig.Version) .. " iniciado!")
