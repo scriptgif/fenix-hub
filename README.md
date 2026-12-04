@@ -1,38 +1,33 @@
-# FENIX HUB V3.2
+# Fenix Hub V5.1
 
-Plataforma modular para Roblox, com identidade visual própria e uma biblioteca preparada para receber várias experiências.
+Hub modular para Roblox com interface lateral, páginas separadas e controles móveis/desktop.
 
 ## Arquivos
+- `main.lua`: interface, abas universais, combate/câmera, ESP, movimento, configurações e carregador.
+- `SteelFighters.lua`: Auto Scrap, seleção de arena, retorno à base e controles específicos.
+- `FenixConfig.lua`: paleta e configuração visual.
 
-- `main.lua`: interface, navegação, biblioteca de jogos e carregador modular.
-- `FenixConfig.lua`: identidade e configuração visual.
-- `SteelFighters.lua`: primeiro módulo de jogo integrado à página dinâmica **Jogo atual**.
-
-## Interface V3.2\n\nO botão flutuante foi redesenhado com gradiente vermelho/laranja, contorno luminoso, identificação FENIX e suporte para arrastar pela tela. Ele acompanha o atalho Insert e reabre o painel minimizado.\n\n## Biblioteca de jogos
-
-A página **Biblioteca** apresenta a experiência detectada e verifica se existe um módulo Fenix compatível com o PlaceId atual.
-
-- **Jogo atual**: página única onde aparecem os recursos do jogo em execução.
-- **Módulos independentes**: cada experiência pode ter seu próprio arquivo Lua.
-- **Expansão gradual**: jogos sem módulo cadastrado são identificados, mas não recebem controles fictícios.
-- **Steel Fighters**: primeiro módulo disponível nesta versão.
+## Abas
+- **Jogo atual**: funções do módulo Steel Fighters.
+- **Combate**: assistência de câmera local, círculo FOV, suavidade e filtros de equipe/visibilidade/vida.
+- **Visual**: Highlight, nome, distância, vida e tracers desenhados pela própria UI.
+- **Movimento**: WalkSpeed, JumpPower e NoClip locais.
+- **Settings**: Anti-AFK, otimização visual local e recarregamento.
+- **Redes Sociais**: link da comunidade.
 
 ## Inicialização
+Execute o carregador:
 
-O ponto de entrada é `main.lua`. O carregador baixa `SteelFighters.lua` somente quando o PlaceId corresponde à experiência cadastrada. O ambiente precisa permitir requisições HTTP e `loadstring`.
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/scriptgif/fenix-hub/main/main.lua"))()
+```
 
-## Outras seções
+O carregador exige que o ambiente suporte `loadstring` e requisições HTTP. O módulo Steel Fighters só é carregado no PlaceId configurado em `main.lua`.
 
-- Início: apresentação e acesso à biblioteca.
-- Combate e Visual: páginas preparadas para recursos futuros.
-- Movimento e Player: informações e ajustes de personagem.
-- Settings: configurações da interface.
-- Redes Sociais: convite da comunidade.
-
-## Auto Scrap
-
-O módulo procura `ProximityPrompt` dentro de `Workspace.Client.Junkyard`. Ao ativar, salva a posição atual, tenta mover até o prompt com Tween, mantém a interação por 3 segundos e retorna à base.
-
-## Limitações importantes
-
-O movimento e a interação dependem das regras do servidor e da estrutura real do jogo. Em uma experiência própria, a movimentação e a coleta confiáveis devem ser validadas pelo servidor; alterações locais no cliente não substituem validação server-side.
+## Limitações técnicas
+- Recursos locais podem ser sobrescritos pelo servidor ou por scripts do jogo.
+- A interação com ProximityPrompt depende de distância, estado do prompt e validação do servidor.
+- `setclipboard` e APIs específicas de executor variam; a função de copiar informa erro quando não está disponível.
+- A assistência de câmera e ESP são operações locais e podem não funcionar em experiências com câmera/personagem customizados.
+- O movimento por Tween no cliente não garante que o servidor aceite a posição.
+- O código foi revisado estruturalmente, mas ainda precisa ser testado no Roblox em cada executor e dispositivo.
