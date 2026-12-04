@@ -1,5 +1,5 @@
 --========================================================
--- FENIX HUB | V3.0
+-- FENIX HUB | V3.2
 -- Interface reconstruida: navegação, cartões, toggles e sliders
 --========================================================
 
@@ -9,7 +9,7 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local VERSION = "V3.0"
+local VERSION = "V3.2"
 local COLORS = {
     Background = Color3.fromRGB(10, 10, 13),
     Panel = Color3.fromRGB(18, 18, 23),
@@ -571,22 +571,63 @@ AddNav("Settings", "⚙")
 AddNav("Redes Sociais", "◎")
 
 --========================================================
--- BOTÃO FLUTUANTE E ARRASTAR JANELA
+-- BOTÃO FLUTUANTE FENIX | DESIGN V3.2
+-- Botão compacto, gradiente, brilho e posição arrastável.
 --========================================================
+local FloatingGlow = New("Frame", {
+    Name = "FenixFloatingGlow",
+    Position = UDim2.new(0, 14, 0.5, -38),
+    Size = UDim2.fromOffset(76, 76),
+    BackgroundColor3 = COLORS.Red,
+    BackgroundTransparency = 0.58,
+    BorderSizePixel = 0,
+    Visible = false,
+    ZIndex = 19
+}, ScreenGui)
+Corner(FloatingGlow, 24)
+
 local Floating = New("TextButton", {
     Name = "FenixFloating",
-    Position = UDim2.new(0, 18, 0.5, -32),
-    Size = UDim2.fromOffset(62, 62),
-    BackgroundColor3 = Color3.fromRGB(48, 14, 22),
-    Text = "🔥",
-    TextColor3 = COLORS.Orange,
-    TextSize = 34,
-    Font = Enum.Font.GothamBlack,
+    Position = UDim2.new(0, 18, 0.5, -34),
+    Size = UDim2.fromOffset(68, 68),
+    BackgroundColor3 = COLORS.Red,
+    BorderSizePixel = 0,
+    Text = "",
+    AutoButtonColor = false,
     Visible = false,
     ZIndex = 20
 }, ScreenGui)
-Corner(Floating, 31)
-Stroke(Floating, COLORS.Orange, 2, 0)
+Corner(Floating, 21)
+local floatingGradient = New("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 112, 35)),
+        ColorSequenceKeypoint.new(0.52, Color3.fromRGB(235, 48, 35)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(115, 18, 35))
+    }),
+    Rotation = 135
+}, Floating)
+Stroke(Floating, Color3.fromRGB(255, 170, 90), 1.6, 0.08)
+
+local floatingIcon = Text(Floating, "F", 32, COLORS.White, Enum.Font.GothamBlack, Enum.TextXAlignment.Center)
+floatingIcon.Size = UDim2.new(1, 0, 0, 39)
+floatingIcon.Position = UDim2.fromOffset(0, 5)
+floatingIcon.ZIndex = 22
+local floatingCaption = Text(Floating, "FENIX", 8, COLORS.White, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+floatingCaption.Size = UDim2.new(1, 0, 0, 13)
+floatingCaption.Position = UDim2.new(0, 0, 1, -17)
+floatingCaption.ZIndex = 22
+
+local floatingScale = New("UIScale", {Scale = 1}, Floating)
+local floatingDragging, floatingDragStart, floatingStartPosition = false, nil, nil
+local floatingMoved = false
+Floating.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        floatingDragging = true
+        floatingMoved = false
+        floatingDragStart = input.Position
+        floatingStartPosition = Floating.Position
+    end
+end)
 
 local draggingWindow, dragStart, windowStart = false, nil, nil
 Header.InputBegan:Connect(function(input)
@@ -597,6 +638,15 @@ Header.InputBegan:Connect(function(input)
     end
 end)
 UserInputService.InputChanged:Connect(function(input)
+    if floatingDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - floatingDragStart
+        if delta.Magnitude > 5 then floatingMoved = true end
+        Floating.Position = UDim2.new(
+            floatingStartPosition.X.Scale, floatingStartPosition.X.Offset + delta.X,
+            floatingStartPosition.Y.Scale, floatingStartPosition.Y.Offset + delta.Y
+        )
+        FloatingGlow.Position = Floating.Position - UDim2.fromOffset(4, 4)
+    end
     if draggingWindow and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
         local delta = input.Position - dragStart
         Main.Position = UDim2.new(windowStart.X.Scale, windowStart.X.Offset + delta.X, windowStart.Y.Scale, windowStart.Y.Offset + delta.Y)
@@ -604,6 +654,7 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        floatingDragging = false
         draggingWindow = false
     end
 end)
@@ -611,15 +662,19 @@ end)
 Minimize.Activated:Connect(function()
     Main.Visible = false
     Floating.Visible = true
+    FloatingGlow.Visible = true
 end)
 Floating.Activated:Connect(function()
+    if floatingMoved then return end
     Main.Visible = true
     Floating.Visible = false
+    FloatingGlow.Visible = false
 end)
 UserInputService.InputBegan:Connect(function(input, processed)
     if not processed and input.KeyCode == Enum.KeyCode.Insert then
         Main.Visible = not Main.Visible
         Floating.Visible = not Main.Visible
+        FloatingGlow.Visible = not Main.Visible
     end
 end)
 
@@ -834,4 +889,4 @@ for name, button in pairs(navButtons) do
     button.TextColor3 = active and COLORS.White or COLORS.Muted
 end
 
-print("[FENIX HUB] V3.0 iniciado.")
+print("[FENIX HUB] V3.2 iniciado.")
