@@ -161,54 +161,65 @@ local function TweenTo(targetCFrame, speed)
     return (root.Position - targetCFrame.Position).Magnitude < 8
 end
 
--- Mede a distância até a superfície da Arena, não até o centro.
--- Isso evita escolher outro plot só porque o centro dele ficou geometricamente mais perto.
-local function GetArenaBounds(arena)
-    if not arena then return nil end
-
-    if arena:IsA("BasePart") then
-        return arena.CFrame, arena.Size
-    elseif arena:IsA("Model") then
-        local cf, size = arena:GetBoundingBox()
-        return cf, size
-    end
-
+-- Calcula limites físicos em coordenadas do mundo para qualquer Plot/Arena.
+-- Usa os 8 cantos de cada peça, respeitando rotação e tamanho.
+local function GetWorldBounds(container)
+    if not container then return nil end
     local minV, maxV
-    for _, item in ipairs(arena:GetDescendants()) do
-        if item:IsA("BasePart") then
-            local half = item.Size * 0.5
-            local p = item.Position
-            local low, high = p - half, p + half
-            minV = minV and Vector3.new(math.min(minV.X, low.X), math.min(minV.Y, low.Y), math.min(minV.Z, low.Z)) or low
-            maxV = maxV and Vector3.new(math.max(maxV.X, high.X), math.max(maxV.Y, high.Y), math.max(maxV.Z, high.Z)) or high
+
+    local function includePart(part)
+        local half = part.Size * 0.5
+        for x = -1, 1, 2 do
+            for y = -1, 1, 2 do
+                for z = -1, 1, 2 do
+                    local corner = part.CFrame:PointToWorldSpace(Vector3.new(half.X*x, half.Y*y, half.Z*z))
+                    minV = minV and Vector3.new(
+                        math.min(minV.X, corner.X),
+                        math.min(minV.Y, corner.Y),
+                        math.min(minV.Z, corner.Z)
+                    ) or corner
+                    maxV = maxV and Vector3.new(
+                        math.max(maxV.X, corner.X),
+                        math.max(maxV.Y, corner.Y),
+                        math.max(maxV.Z, corner.Z)
+                    ) or corner
+                end
+            end
         end
     end
+
+    if container:IsA("BasePart") then
+        includePart(container)
+    else
+        for _, item in ipairs(container:GetDescendants()) do
+            if item:IsA("BasePart") then includePart(item) end
+        end
+    end
+
     if not minV or not maxV then return nil end
-    return CFrame.new((minV + maxV) * 0.5), maxV - minV
+    return minV, maxV
 end
 
 local function GetArenaTarget(arena)
-    local boundsCFrame, boundsSize = GetArenaBounds(arena)
-    if not boundsCFrame or not boundsSize then return nil, nil end
+    local minV, maxV = GetWorldBounds(arena)
+    if not minV or not maxV then return nil end
 
-    local topLocal = Vector3.new(0, boundsSize.Y * 0.5 + 4, 0)
-    local destination = boundsCFrame:PointToWorldSpace(topLocal)
-    local center = boundsCFrame.Position
-    return CFrame.lookAt(destination, center), center, boundsCFrame, boundsSize
+    local center = (minV + maxV) * 0.5
+    local destination = Vector3.new(center.X, maxV.Y + 4, center.Z)
+    return CFrame.lookAt(destination, center), center
 end
 
-local function DistanceToArenaBounds(position, boundsCFrame, boundsSize)
-    local localPosition = boundsCFrame:PointToObjectSpace(position)
-    local half = boundsSize * 0.5
+local function DistanceToWorldBounds(position, minV, maxV)
     local closest = Vector3.new(
-        math.clamp(localPosition.X, -half.X, half.X),
-        math.clamp(localPosition.Y, -half.Y, half.Y),
-        math.clamp(localPosition.Z, -half.Z, half.Z)
+        math.clamp(position.X, minV.X, maxV.X),
+        math.clamp(position.Y, minV.Y, maxV.Y),
+        math.clamp(position.Z, minV.Z, maxV.Z)
     )
-    return (localPosition - closest).Magnitude
+    return (position - closest).Magnitude
 end
 
--- Busca o plot cuja Arena está fisicamente mais perto do personagem.
+-- Primeiro identifica o Plot fisicamente mais próximo; depois usa a Arena
+-- que está dentro desse mesmo Plot como destino do Tween.
 local function FindNearestPlotArena()
     local client = workspace:FindFirstChild("Client")
     local plots = client and client:FindFirstChild("Plots")
@@ -224,16 +235,19 @@ local function FindNearestPlotArena()
     for plotNumber = 1, 12 do
         local plot = plots:FindFirstChild(tostring(plotNumber))
         local arena = plot and plot:FindFirstChild("Arena")
-        local targetCFrame, center, boundsCFrame, boundsSize = GetArenaTarget(arena)
-        if targetCFrame then
-            local distance = DistanceToArenaBounds(root.Position, boundsCFrame, boundsSize)
-            if not best or distance < best.Distance then
-                best = {
-                    Plot = plotNumber,
-                    CFrame = targetCFrame,
-                    Center = center,
-                    Distance = distance
-                }
+        if plot and arena then
+            local minV, maxV = GetWorldBounds(plot)
+            local targetCFrame, center = GetArenaTarget(arena)
+            if minV and maxV and targetCFrame then
+                local distance = DistanceToWorldBounds(root.Position, minV, maxV)
+                if not best or distance < best.Distance then
+                    best = {
+                        Plot = plotNumber,
+                        CFrame = targetCFrame,
+                        Center = center,
+                        Distance = distance
+                    }
+                end
             end
         end
     end
@@ -251,8 +265,8 @@ local function MoveToNearestPlotArena()
     currentPlotNumber = target.Plot
     if arenaInfo then
         arenaInfo:Set("PLOT ATUAL: " .. tostring(target.Plot), string.format(
-            "Arena mais próxima • %.1f studs • movendo até o centro da área.",
-            target.Distance
+            "Plot mais próximo • %.1f studs • destino: Arena do Plot %d.",
+            target.Distance, target.Plot
         ))
     end
     print("[Steel Fighters] Plot mais próximo:", target.Plot, "Distância:", target.Distance)
