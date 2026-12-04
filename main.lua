@@ -776,15 +776,7 @@ Hub.CreateButton({Page="Redes Sociais",Text="Copiar Discord",Description=discord
 end})
 Hub.CreateInfo({Page="Redes Sociais",Title="FENIX COMMUNITY",Description="Entre na comunidade: "..discordInvite,AccentColor=C.Orange})
 
--- Funções universais carregadas antes do módulo específico.
-for _, category in ipairs({"Combate", "Movimento", "Visual", "Settings", "Redes Sociais"}) do
-    currentPageContainer = CreatePage(category)
-    AddInfo({
-        Title = "EM DESENVOLVIMENTO",
-        Description = "As funções desta categoria serão organizadas aqui quando forem implementadas.",
-        AccentColor = C.Orange
-    })
-end
+-- As abas universais já foram preenchidas com controles funcionais.
 ShowPage("Jogo atual")
 
 -- Botão flutuante para reabrir o painel.
