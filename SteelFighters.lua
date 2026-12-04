@@ -218,8 +218,44 @@ local function DistanceToWorldBounds(position, minV, maxV)
     return (position - closest).Magnitude
 end
 
+-- Tenta identificar o dono do Plot antes de usar distância geométrica.
+-- Suporta atributos e ValueObjects comuns usados para armazenar o proprietário.
+local function IsLocalPlayersPlot(plot)
+    local playerName = string.lower(LocalPlayer.Name)
+    local displayName = string.lower(LocalPlayer.DisplayName)
+    local userId = tostring(LocalPlayer.UserId)
+    local ownerKeys = {
+        owner = true, ownername = true, ownerid = true, owneruserid = true,
+        plotowner = true, plotownerid = true, claimedby = true, playername = true,
+        userid = true, claimeduser = true
+    }
+
+    local function matches(value)
+        if value == nil then return false end
+        local text = string.lower(tostring(value))
+        return text == playerName or text == displayName or text == userId
+    end
+
+    local function inspect(instance)
+        for key, value in pairs(instance:GetAttributes()) do
+            if ownerKeys[string.lower(key)] and matches(value) then return true end
+        end
+        if instance:IsA("ValueBase") then
+            local key = string.lower(instance.Name)
+            if ownerKeys[key] and matches(instance.Value) then return true end
+        end
+        return false
+    end
+
+    if inspect(plot) then return true end
+    for _, item in ipairs(plot:GetDescendants()) do
+        if inspect(item) then return true end
+    end
+    return false
+end
+
 -- Compara a posição do jogador com os limites da própria Arena de cada Plot.
--- Isso evita escolher um Plot vizinho por causa do tamanho total do terreno.
+-- Se encontrar o dono, essa identificação tem prioridade sobre a distância.
 local function FindNearestPlotArena()
     local client = workspace:FindFirstChild("Client")
     local plots = client and client:FindFirstChild("Plots")
@@ -232,6 +268,31 @@ local function FindNearestPlotArena()
     if not root then return nil end
 
     local best
+    local ownedPlot
+    for plotNumber = 1, 12 do
+        local candidatePlot = plots:FindFirstChild(tostring(plotNumber))
+        if candidatePlot and IsLocalPlayersPlot(candidatePlot) then
+            ownedPlot = candidatePlot
+            break
+        end
+    end
+
+    if ownedPlot then
+        local plotNumber = tonumber(ownedPlot.Name)
+        local arena = ownedPlot:FindFirstChild("Arena")
+        local targetCFrame, center = arena and GetArenaTarget(arena)
+        local minV, maxV = arena and GetWorldBounds(arena)
+        if targetCFrame and minV and maxV then
+            return {
+                Plot = plotNumber,
+                CFrame = targetCFrame,
+                Center = center,
+                Distance = DistanceToWorldBounds(root.Position, minV, maxV),
+                Match = "proprietário identificado"
+            }
+        end
+    end
+
     for plotNumber = 1, 12 do
         local plot = plots:FindFirstChild(tostring(plotNumber))
         local arena = plot and plot:FindFirstChild("Arena")
@@ -247,7 +308,8 @@ local function FindNearestPlotArena()
                         Plot = plotNumber,
                         CFrame = targetCFrame,
                         Center = center,
-                        Distance = distance
+                        Distance = distance,
+                        Match = "arena geometricamente mais próxima"
                     }
                 end
             end
@@ -267,8 +329,8 @@ local function MoveToNearestPlotArena()
     currentPlotNumber = target.Plot
     if arenaInfo then
         arenaInfo:Set("PLOT ATUAL: " .. tostring(target.Plot), string.format(
-            "Plot mais próximo • %.1f studs • destino: Arena do Plot %d.",
-            target.Distance, target.Plot
+            "%s • %.1f studs • destino: Arena do Plot %d.",
+            target.Match or "Plot próximo", target.Distance, target.Plot
         ))
     end
     print("[Steel Fighters] Plot mais próximo:", target.Plot, "Distância:", target.Distance)
@@ -427,12 +489,12 @@ function SteelFighters.Init(Hub)
         if not savedBaseCFrame then SaveInitialBase() end
     end)
 
-    Hub.ShowPage("Jogo atual")
-    Hub.ClearPage("Jogo atual")
+    Hub.ShowPage("Funções")
+    Hub.ClearPage("Funções")
     Hub.SetTitle("JOGO ATUAL")
 
     Hub.CreateButton({
-        Page = "Jogo atual",
+        Page = "Funções",
         Text = "Ir para o Junkyard",
         Description = "Movimento suave até o ponto Junkyard.",
         ButtonText = "IR",
@@ -451,7 +513,7 @@ function SteelFighters.Init(Hub)
 
     if type(Hub.CreateInfo) == "function" then
         arenaInfo = Hub.CreateInfo({
-            Page = "Jogo atual",
+            Page = "Funções",
             Title = "PLOT ATUAL",
             Description = "Aguardando seleção da arena mais próxima.",
             AccentColor = Hub.Colors.Orange
@@ -459,7 +521,7 @@ function SteelFighters.Init(Hub)
     end
 
     Hub.CreateToggle({
-        Page = "Jogo atual",
+        Page = "Funções",
         Text = "Mover para a arena mais próxima",
         Description = "Compara o CFrame do jogador com as 12 arenas e usa Tween.",
         DisabledDescription = "Desligado • nenhum movimento para a arena.",
@@ -471,7 +533,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateSlider({
-        Page = "Jogo atual",
+        Page = "Funções",
         Text = "Velocidade do Auto Scrap",
         Min = 10,
         Max = 100,
@@ -484,7 +546,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateToggle({
-        Page = "Jogo atual",
+        Page = "Funções",
         Text = "Auto Scrap",
         Description = "Coleta ferro com ProximityPrompt.",
         DisabledDescription = "Desligado • a base será salva ao ativar.",
@@ -496,7 +558,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Jogo atual",
+        Page = "Funções",
         Text = "Salvar base novamente",
         Description = "Atualiza o ponto para onde o Auto Scrap retorna.",
         ButtonText = "SALVAR",
@@ -509,7 +571,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Jogo atual",
+        Page = "Funções",
         Text = "Velocidade normal",
         Description = "Restaura WalkSpeed para 16.",
         ButtonText = "RESETAR",
@@ -519,7 +581,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Jogo atual",
+        Page = "Funções",
         Text = "Velocidade rápida",
         Description = "Define WalkSpeed para 32.",
         ButtonText = "ATIVAR",
