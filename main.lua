@@ -277,7 +277,7 @@ local function AddInfo(parent, heading, body, accent)
     b.Size = UDim2.new(1, -30, 0, 40)
     b.TextWrapped = true
     b.TextYAlignment = Enum.TextYAlignment.Top
-    return card
+    return card, h, b
 end
 
 local function AddAction(parent, options)
@@ -500,6 +500,25 @@ end
 
 function Hub.SetTitle(value)
     PageHeading.Text = string.upper(tostring(value or "FENIX HUB"))
+end
+
+function Hub.CreateInfo(options)
+    options = options or {}
+    local page = Pages[options.Page or CurrentPageName] or CreatePage(options.Page or CurrentPageName)
+    local card, heading, body = AddInfo(
+        page,
+        options.Title or "INFORMAÇÃO",
+        options.Description or "",
+        options.AccentColor or COLORS.Orange
+    )
+    return {
+        Card = card,
+        Set = function(_, newTitle, newDescription)
+            if not card or not card.Parent then return end
+            if newTitle ~= nil then heading.Text = tostring(newTitle) end
+            if newDescription ~= nil then body.Text = tostring(newDescription) end
+        end
+    }
 end
 
 function Hub.CreateButton(options)
