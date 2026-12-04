@@ -1,5 +1,5 @@
 --==================================================
--- FENIX HUB | MÓDULO STEEL FIGHTERS
+-- FENIX HUB | MÓDULO STEEL FIGHTERS V2.6
 --==================================================
 
 local SteelFighters = {
@@ -40,24 +40,68 @@ local function FindTargetPart(targetName)
     return nil
 end
 
+local activeMoveConnection = nil
+local moveToken = 0
+
 local function TweenCharacterTo(targetCFrame, duration)
-    local _, root = GetCharacterParts()
-    if not root then
+    local character, root = GetCharacterParts()
+    if not character or not root then
         warn("[Steel Fighters] Personagem não encontrado para movimento.")
         return false
     end
 
-    local distance = (root.Position - targetCFrame.Position).Magnitude
-    local travelTime = duration or math.clamp(distance / 65, 0.7, 4)
-    local tween = TweenService:Create(
-        root,
-        TweenInfo.new(travelTime, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
-        {CFrame = targetCFrame}
-    )
+    moveToken = moveToken + 1
+    local thisMove = moveToken
+    if activeMoveConnection then
+        activeMoveConnection:Disconnect()
+        activeMoveConnection = nil
+    end
 
-    tween:Play()
-    local state = tween.Completed:Wait()
-    return state == Enum.PlaybackState.Completed
+    local startCFrame = character:GetPivot()
+    local distance = (startCFrame.Position - targetCFrame.Position).Magnitude
+    if distance < 2 then
+        character:PivotTo(targetCFrame)
+        return true
+    end
+
+    local travelTime = duration or math.clamp(distance / 45, 1, 8)
+    local elapsed = 0
+    local completed = false
+
+    -- Interpola o Pivot do personagem ao longo do tempo.
+    -- Diferente de alterar CFrame uma única vez, atualiza o modelo durante o trajeto.
+    local connection
+    connection = game:GetService("RunService").Heartbeat:Connect(function(dt)
+        if thisMove ~= moveToken then
+            connection:Disconnect()
+            return
+        end
+        if not character.Parent or not root.Parent then
+            connection:Disconnect()
+            return
+        end
+
+        elapsed = math.min(elapsed + dt, travelTime)
+        local alpha = math.clamp(elapsed / travelTime, 0, 1)
+        local eased = alpha * alpha * (3 - 2 * alpha)
+        character:PivotTo(startCFrame:Lerp(targetCFrame, eased))
+
+        if alpha >= 1 then
+            character:PivotTo(targetCFrame)
+            completed = true
+            connection:Disconnect()
+        end
+    end)
+    activeMoveConnection = connection
+
+    while thisMove == moveToken and not completed and character.Parent do
+        task.wait()
+    end
+
+    if activeMoveConnection == connection then
+        activeMoveConnection = nil
+    end
+    return completed and thisMove == moveToken
 end
 
 local function TeleportToPartName(targetName)
@@ -132,48 +176,56 @@ local function CollectWithE(target)
         return false
     end
 
-    local _, root = GetCharacterParts()
-    if not root or not part or not part.Parent then
+    local character, root = GetCharacterParts()
+    if not character or not root or not part or not part.Parent then
         return false
     end
 
-    -- Desloca suavemente até perto do metal antes de interagir.
-    local reached = TweenCharacterTo(part.CFrame + Vector3.new(0, 2.5, 0))
+    -- Aproxima o personagem respeitando a distância máxima do prompt.
+    local promptPosition = part.Position
+    local direction = (root.Position - promptPosition)
+    if direction.Magnitude < 0.1 then
+        direction = Vector3.new(0, 0, 1)
+    else
+        direction = direction.Unit
+    end
+    local safeDistance = math.max(3, math.min(prompt.MaxActivationDistance - 1, 7))
+    local interactionPosition = promptPosition + direction * safeDistance + Vector3.new(0, 1.5, 0)
+    local lookAt = Vector3.new(promptPosition.X, interactionPosition.Y, promptPosition.Z)
+    local targetCFrame = CFrame.lookAt(interactionPosition, lookAt)
+
+    local reached = TweenCharacterTo(targetCFrame)
     if not reached then return false end
-    task.wait(0.25)
+    task.wait(0.35)
 
-    if not prompt.Parent or not prompt.Enabled then
+    if not autoFarmScrap or not prompt.Parent or not prompt.Enabled then
         return false
     end
 
-    pcall(function()
-        prompt.HoldDuration = 3
-    end)
-
+    -- Deixa o ProximityPrompt controlar a interação real pela tecla E.
     local began = pcall(function()
         prompt:InputHoldBegin()
     end)
-
     if not began then
-        warn("[Steel Fighters] Não foi possível iniciar o ProximityPrompt.")
+        warn("[Steel Fighters] InputHoldBegin falhou neste ProximityPrompt.")
         return false
     end
 
-    -- A interação permanece pressionada por 3 segundos (tecla E do prompt).
+    local holdTime = math.max(3, prompt.HoldDuration)
     local elapsed = 0
-    while elapsed < 3 do
+    while elapsed < holdTime do
         if not autoFarmScrap or not prompt.Parent or not prompt.Enabled then
             break
         end
-        task.wait(0.1)
-        elapsed = elapsed + 0.1
+        task.wait(0.05)
+        elapsed = elapsed + 0.05
     end
 
     pcall(function()
         prompt:InputHoldEnd()
     end)
 
-    return elapsed >= 3
+    return elapsed >= holdTime
 end
 
 local function SetAutoScrap(enabled)
@@ -244,18 +296,18 @@ function SteelFighters.Init(Hub)
     Hub.SetTitle("STEEL FIGHTERS")
 
     Hub.CreateButton({
-        Text = "Velocidade Rápida (32)",
-        Tag = "SPEED",
+        Text = "Definir velocidade rápida (32)",
+        Tag = "AÇÃO",
         AccentColor = Hub.Colors.Orange,
         Callback = function()
             if SetWalkSpeed(32) then
-                print("[Steel Fighters] WalkSpeed definido para 32.")
+                print("[Steel Fighters] Velocidade rápida ativada.")
             end
         end
     })
 
     Hub.CreateButton({
-        Text = "Velocidade Normal (16)",
+        Text = "Restaurar velocidade normal (16)",
         Tag = "RESET",
         AccentColor = Hub.Colors.Red,
         Callback = function()
@@ -264,8 +316,8 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Text = "Mover até o Junkyard (suave)",
-        Tag = "TWEEN",
+        Text = "Mover até o Junkyard",
+        Tag = "MOVIMENTO",
         AccentColor = Hub.Colors.Orange,
         Callback = function()
             TeleportToPartName("Junkyard")
@@ -273,23 +325,37 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Text = "Mover até a Arena / Boss (suave)",
-        Tag = "TWEEN",
+        Text = "Mover até a Arena / Boss",
+        Tag = "MOVIMENTO",
         AccentColor = Hub.Colors.Red,
         Callback = function()
             TeleportToPartName("ArenaSpawn")
         end
     })
 
-    Hub.CreateButton({
-        Text = "Ativar / Desativar Auto Scrap (base salva ao ativar)",
-        Tag = "AUTO",
-        AccentColor = Hub.Colors.Orange,
-        Callback = function()
-            SetAutoScrap(not autoFarmScrap)
-            print("[Steel Fighters] Auto Scrap:", autoFarmScrap and "ATIVADO" or "DESATIVADO")
-        end
-    })
+    if type(Hub.CreateToggle) == "function" then
+        Hub.CreateToggle({
+            Text = "Auto Scrap",
+            Description = "Coleta ferro usando ProximityPrompt",
+            EnabledDescription = "Indo até o ferro, segurando E e voltando à base",
+            DisabledDescription = "Desligado • toque para iniciar",
+            Tag = "AUTO",
+            AccentColor = Hub.Colors.Orange,
+            Callback = function(enabled)
+                SetAutoScrap(enabled)
+                print("[Steel Fighters] Auto Scrap:", enabled and "ATIVADO" or "DESATIVADO")
+            end
+        })
+    else
+        Hub.CreateButton({
+            Text = "Ativar / Desativar Auto Scrap",
+            Tag = "AUTO",
+            AccentColor = Hub.Colors.Orange,
+            Callback = function()
+                SetAutoScrap(not autoFarmScrap)
+            end
+        })
+    end
 end
 
 return SteelFighters
