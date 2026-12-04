@@ -218,8 +218,8 @@ local function DistanceToWorldBounds(position, minV, maxV)
     return (position - closest).Magnitude
 end
 
--- Primeiro identifica o Plot fisicamente mais próximo; depois usa a Arena
--- que está dentro desse mesmo Plot como destino do Tween.
+-- Compara a posição do jogador com os limites da própria Arena de cada Plot.
+-- Isso evita escolher um Plot vizinho por causa do tamanho total do terreno.
 local function FindNearestPlotArena()
     local client = workspace:FindFirstChild("Client")
     local plots = client and client:FindFirstChild("Plots")
@@ -236,7 +236,9 @@ local function FindNearestPlotArena()
         local plot = plots:FindFirstChild(tostring(plotNumber))
         local arena = plot and plot:FindFirstChild("Arena")
         if plot and arena then
-            local minV, maxV = GetWorldBounds(plot)
+            -- A distância deve ser calculada pela própria Arena, não pelo
+            -- bounding box do Plot inteiro (que pode incluir áreas vizinhas).
+            local minV, maxV = GetWorldBounds(arena)
             local targetCFrame, center = GetArenaTarget(arena)
             if minV and maxV and targetCFrame then
                 local distance = DistanceToWorldBounds(root.Position, minV, maxV)
