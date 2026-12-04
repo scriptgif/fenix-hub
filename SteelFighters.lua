@@ -21,6 +21,7 @@ local movementToken = 0
 local arenaRequestId = 0
 local arenaInfo = nil
 local currentPlotNumber = nil
+local scrapTweenSpeed = 35
 
 local function GetCharacter()
     local character = LocalPlayer.Character
@@ -160,46 +161,54 @@ local function TweenTo(targetCFrame, speed)
     return (root.Position - targetCFrame.Position).Magnitude < 8
 end
 
--- Calcula o CFrame do topo/centro da arena, sem depender do primeiro filho.
-local function GetArenaTarget(arena)
-    if not arena then return nil, nil end
-
-    local center
-    local size
+-- Mede a distância até a superfície da Arena, não até o centro.
+-- Isso evita escolher outro plot só porque o centro dele ficou geometricamente mais perto.
+local function GetArenaBounds(arena)
+    if not arena then return nil end
 
     if arena:IsA("BasePart") then
-        center = arena.Position
-        size = arena.Size
+        return arena.CFrame, arena.Size
     elseif arena:IsA("Model") then
-        local boxCFrame, boxSize = arena:GetBoundingBox()
-        center = boxCFrame.Position
-        size = boxSize
-    else
-        local minV, maxV
-        for _, item in ipairs(arena:GetDescendants()) do
-            if item:IsA("BasePart") then
-                local half = item.Size * 0.5
-                local p = item.Position
-                local low = p - half
-                local high = p + half
-                minV = minV and Vector3.new(
-                    math.min(minV.X, low.X), math.min(minV.Y, low.Y), math.min(minV.Z, low.Z)
-                ) or low
-                maxV = maxV and Vector3.new(
-                    math.max(maxV.X, high.X), math.max(maxV.Y, high.Y), math.max(maxV.Z, high.Z)
-                ) or high
-            end
-        end
-        if not minV or not maxV then return nil, nil end
-        center = (minV + maxV) * 0.5
-        size = maxV - minV
+        local cf, size = arena:GetBoundingBox()
+        return cf, size
     end
 
-    local destination = center + Vector3.new(0, size.Y * 0.5 + 4, 0)
-    return CFrame.lookAt(destination, center), center
+    local minV, maxV
+    for _, item in ipairs(arena:GetDescendants()) do
+        if item:IsA("BasePart") then
+            local half = item.Size * 0.5
+            local p = item.Position
+            local low, high = p - half, p + half
+            minV = minV and Vector3.new(math.min(minV.X, low.X), math.min(minV.Y, low.Y), math.min(minV.Z, low.Z)) or low
+            maxV = maxV and Vector3.new(math.max(maxV.X, high.X), math.max(maxV.Y, high.Y), math.max(maxV.Z, high.Z)) or high
+        end
+    end
+    if not minV or not maxV then return nil end
+    return CFrame.new((minV + maxV) * 0.5), maxV - minV
 end
 
--- Examina os 12 plots e escolhe pela distância até o centro real da Arena.
+local function GetArenaTarget(arena)
+    local boundsCFrame, boundsSize = GetArenaBounds(arena)
+    if not boundsCFrame or not boundsSize then return nil, nil end
+
+    local topLocal = Vector3.new(0, boundsSize.Y * 0.5 + 4, 0)
+    local destination = boundsCFrame:PointToWorldSpace(topLocal)
+    local center = boundsCFrame.Position
+    return CFrame.lookAt(destination, center), center, boundsCFrame, boundsSize
+end
+
+local function DistanceToArenaBounds(position, boundsCFrame, boundsSize)
+    local localPosition = boundsCFrame:PointToObjectSpace(position)
+    local half = boundsSize * 0.5
+    local closest = Vector3.new(
+        math.clamp(localPosition.X, -half.X, half.X),
+        math.clamp(localPosition.Y, -half.Y, half.Y),
+        math.clamp(localPosition.Z, -half.Z, half.Z)
+    )
+    return (localPosition - closest).Magnitude
+end
+
+-- Busca o plot cuja Arena está fisicamente mais perto do personagem.
 local function FindNearestPlotArena()
     local client = workspace:FindFirstChild("Client")
     local plots = client and client:FindFirstChild("Plots")
@@ -211,13 +220,13 @@ local function FindNearestPlotArena()
     local _, _, root = GetCharacter()
     if not root then return nil end
 
-    local best = nil
+    local best
     for plotNumber = 1, 12 do
         local plot = plots:FindFirstChild(tostring(plotNumber))
         local arena = plot and plot:FindFirstChild("Arena")
-        local targetCFrame, center = GetArenaTarget(arena)
-        if targetCFrame and center then
-            local distance = (root.Position - center).Magnitude
+        local targetCFrame, center, boundsCFrame, boundsSize = GetArenaTarget(arena)
+        if targetCFrame then
+            local distance = DistanceToArenaBounds(root.Position, boundsCFrame, boundsSize)
             if not best or distance < best.Distance then
                 best = {
                     Plot = plotNumber,
@@ -286,7 +295,7 @@ end
 
 local function ReturnToBase()
     if not savedBaseCFrame then return false end
-    return TweenTo(savedBaseCFrame)
+    return TweenTo(savedBaseCFrame, scrapTweenSpeed)
 end
 
 local function HoldPrompt(prompt)
@@ -308,7 +317,7 @@ local function HoldPrompt(prompt)
         Vector3.new(promptPosition.X, standPosition.Y, promptPosition.Z)
     )
 
-    local moved = TweenTo(destination)
+    local moved = TweenTo(destination, scrapTweenSpeed)
     if not moved then return false end
     task.wait(0.25)
 
@@ -442,6 +451,19 @@ function SteelFighters.Init(Hub)
         AccentColor = Hub.Colors.Orange,
         Callback = function(enabled)
             SetArenaMovement(enabled, Hub)
+        end
+    })
+
+    Hub.CreateSlider({
+        Page = "Jogo atual",
+        Text = "Velocidade do Auto Scrap",
+        Min = 10,
+        Max = 100,
+        Default = scrapTweenSpeed,
+        Suffix = " studs/s",
+        Callback = function(value)
+            scrapTweenSpeed = value
+            Hub.Notify("Velocidade de coleta ajustada: " .. tostring(value))
         end
     })
 
