@@ -10,6 +10,7 @@ local SteelFighters = {
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local autoFarmScrap = false
+local savedBaseCFrame = nil
 
 local function GetCharacterParts()
     local character = LocalPlayer and LocalPlayer.Character
@@ -54,26 +55,96 @@ local function TeleportToPartName(targetName)
     root.CFrame = targetPart.CFrame + Vector3.new(0, 4, 0)
 end
 
+-- Retorna a pasta exata onde os metais aparecem.
+local function GetJunkyardFolder()
+    local clientFolder = workspace:FindFirstChild("Client")
+    if not clientFolder then return nil end
+    return clientFolder:FindFirstChild("Junkyard")
+end
+
+-- Cada metal pode ser uma peça ou um Model com várias peças.
+local function GetMetalTargets()
+    local folder = GetJunkyardFolder()
+    if not folder then return {} end
+
+    local targets = {}
+    local seen = {}
+
+    for _, obj in ipairs(folder:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            local model = obj:FindFirstAncestorOfClass("Model")
+            local target = obj
+
+            if model and model:IsDescendantOf(folder) then
+                target = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true) or obj
+            end
+
+            if target and not seen[target] then
+                seen[target] = true
+                table.insert(targets, target)
+            end
+        end
+    end
+
+    return targets
+end
+
 local function SetAutoScrap(enabled)
     autoFarmScrap = enabled
-    if not enabled then return end
+
+    if not enabled then
+        print("[Steel Fighters] Auto Scrap desativado.")
+        return
+    end
+
+    local _, root = GetCharacterParts()
+    if not root then
+        autoFarmScrap = false
+        warn("[Steel Fighters] Não foi possível salvar a base: personagem não encontrado.")
+        return
+    end
+
+    -- A posição do jogador ao ativar o recurso é a base de retorno.
+    savedBaseCFrame = root.CFrame
+    print("[Steel Fighters] Base salva:", savedBaseCFrame.Position)
 
     task.spawn(function()
         while autoFarmScrap do
-            local _, root = GetCharacterParts()
-            if root then
-                for _, obj in ipairs(workspace:GetDescendants()) do
+            local folder = GetJunkyardFolder()
+
+            if not folder then
+                warn("[Steel Fighters] Workspace.Client.Junkyard não foi encontrado.")
+                task.wait(2)
+            else
+                local targets = GetMetalTargets()
+
+                for _, metalPart in ipairs(targets) do
                     if not autoFarmScrap then break end
-                    if obj:IsA("BasePart")
-                    and string.find(string.lower(obj.Name), "scrap", 1, true) then
-                        root = select(2, GetCharacterParts())
-                        if not root then break end
-                        root.CFrame = obj.CFrame + Vector3.new(0, 2, 0)
-                        task.wait(0.25)
+
+                    local _, currentRoot = GetCharacterParts()
+                    if not currentRoot then
+                        task.wait(1)
+                        break
+                    end
+
+                    if metalPart and metalPart.Parent then
+                        -- Aproxima o personagem do metal para acionar a coleta por toque.
+                        currentRoot.CFrame = metalPart.CFrame + Vector3.new(0, 2.5, 0)
+                        task.wait(0.35)
                     end
                 end
+
+                -- Volta à posição salva após visitar os metais encontrados.
+                if autoFarmScrap and savedBaseCFrame then
+                    local _, currentRoot = GetCharacterParts()
+                    if currentRoot then
+                        currentRoot.CFrame = savedBaseCFrame
+                    end
+                end
+
+                -- Aguarda novos metais surgirem antes de fazer outra varredura.
+                task.wait(1.5)
             end
-            task.wait(0.5)
         end
     end)
 end
@@ -125,8 +196,8 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Text = "Ativar / Desativar Auto Scrap",
-        Tag = "SCRAP",
+        Text = "Ativar / Desativar Auto Scrap (base salva ao ativar)",
+        Tag = "AUTO",
         AccentColor = Hub.Colors.Orange,
         Callback = function()
             SetAutoScrap(not autoFarmScrap)
