@@ -145,25 +145,52 @@ local function TweenTo(targetCFrame, speed)
     return (root.Position - targetCFrame.Position).Magnitude < 8
 end
 
-local function MoveToNamedPart(name)
-    local target = workspace:FindFirstChild(name, true)
-    if not target then
-        warn("[Steel Fighters] Não encontrei o destino:", name)
+-- Encontra uma peça física dentro de uma Arena (Part, Model ou Folder).
+local function GetArenaPart(arena)
+    if not arena then return nil end
+    if arena:IsA("BasePart") then return arena end
+    if arena:IsA("Model") and arena.PrimaryPart then
+        return arena.PrimaryPart
+    end
+    return arena:FindFirstChildWhichIsA("BasePart", true)
+end
+
+-- Procura Workspace.Client.Plots.1.Arena até Plots.12.Arena
+-- e escolhe a arena mais próxima do jogador.
+local function MoveToNearestPlotArena()
+    local client = workspace:FindFirstChild("Client")
+    local plots = client and client:FindFirstChild("Plots")
+    if not plots then
+        warn("[Steel Fighters] Workspace.Client.Plots não foi encontrado.")
         return false
     end
 
-    local targetPart
-    if target:IsA("BasePart") then
-        targetPart = target
-    elseif target:IsA("Model") then
-        targetPart = target.PrimaryPart or target:FindFirstChildWhichIsA("BasePart", true)
+    local _, _, root = GetCharacter()
+    if not root then return false end
+
+    local nearestPart, nearestDistance, nearestPlot
+    for plotNumber = 1, 12 do
+        local plot = plots:FindFirstChild(tostring(plotNumber))
+        local arena = plot and plot:FindFirstChild("Arena")
+        local arenaPart = GetArenaPart(arena)
+
+        if arenaPart then
+            local distance = (arenaPart.Position - root.Position).Magnitude
+            if not nearestDistance or distance < nearestDistance then
+                nearestPart = arenaPart
+                nearestDistance = distance
+                nearestPlot = plotNumber
+            end
+        end
     end
-    if not targetPart then
-        warn("[Steel Fighters] Destino não possui BasePart:", name)
+
+    if not nearestPart then
+        warn("[Steel Fighters] Nenhuma Arena válida encontrada nos 12 plots.")
         return false
     end
 
-    return TweenTo(targetPart.CFrame + Vector3.new(0, 4, 0))
+    print("[Steel Fighters] Indo para Arena do Plot " .. tostring(nearestPlot))
+    return TweenTo(nearestPart.CFrame + Vector3.new(0, 4, 0))
 end
 
 local function ReturnToBase()
@@ -296,12 +323,12 @@ function SteelFighters.Init(Hub)
 
     Hub.CreateButton({
         Page = "Jogo atual",
-        Text = "Ir para a Arena / Boss",
-        Description = "Movimento suave até ArenaSpawn.",
+        Text = "Ir para a arena mais próxima",
+        Description = "Procura Arena nos 12 plots e usa Tween até a mais próxima.",
         ButtonText = "IR",
         Callback = function()
-            if not MoveToNamedPart("ArenaSpawn") then
-                Hub.Notify("Não foi possível alcançar ArenaSpawn.", true)
+            if not MoveToNearestPlotArena() then
+                Hub.Notify("Não foi possível encontrar ou alcançar uma Arena nos 12 plots.", true)
             end
         end
     })
