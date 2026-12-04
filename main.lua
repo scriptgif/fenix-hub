@@ -561,6 +561,7 @@ local function AddNav(name, icon)
 end
 
 AddNav("Início", "⌂")
+AddNav("Biblioteca", "▦")
 AddNav("Jogo atual", "⚒")
 AddNav("Combate", "✦")
 AddNav("Movimento", "➤")
@@ -629,20 +630,17 @@ local home = CreatePage("Início")
 AddInfo(home, "BEM-VINDO AO FENIX HUB", "Sua central de jogos. Escolha o jogo atual e explore os recursos disponíveis em uma interface moderna.", COLORS.Orange)
 AddInfo(home, "AVISO IMPORTANTE", "Scripts podem causar punições dentro de jogos. Use por sua conta e risco. Teste somente em experiências nas quais você tem autorização.", COLORS.Red)
 AddAction(home, {
-    Text = "Abrir jogo atual",
-    Description = "Abre os recursos disponíveis para esta experiência.",
-    ButtonText = "CARREGAR",
-    Callback = function()
-        ShowPage("Jogo atual")
-        if _G.FenixLoadSteelFighters then _G.FenixLoadSteelFighters() end
-    end
+    Text = "Explorar biblioteca",
+    Description = "Veja os jogos disponíveis e abra os recursos da experiência atual.",
+    ButtonText = "ABRIR",
+    Callback = function() ShowPage("Biblioteca") end
 })
 
 local combat = CreatePage("Combate")
 AddInfo(combat, "COMBATE", "Esta seção está preparada para receber funções compatíveis com sua experiência. Nenhum controle fictício será exibido como funcional.", COLORS.Red)
 
 local movement = CreatePage("Movimento")
-AddInfo(movement, "MOVIMENTO", "Os ajustes de velocidade e pulo estão na aba Player. Movimentos entre pontos ficam na aba Jogo atual.", COLORS.Orange)
+AddInfo(movement, "MOVIMENTO", "Os ajustes de velocidade e pulo estão na aba Player. Movimentos entre pontos ficam na página Jogo atual.", COLORS.Orange)
 
 local visual = CreatePage("Visual")
 AddInfo(visual, "VISUAL", "A seção visual está organizada, mas ainda não possui opções implementadas. Não exibiremos botões que não fazem nada.", COLORS.Red)
@@ -717,20 +715,66 @@ AddAction(social, {
     end
 })
 
-local gamePage = CreatePage("Jogo atual")
-AddInfo(gamePage, "JOGO ATUAL", "Os recursos compatíveis com esta experiência aparecem aqui.", COLORS.Orange)
+local libraryPage = CreatePage("Biblioteca")
+AddInfo(libraryPage, "BIBLIOTECA FENIX", "Uma plataforma em expansão. Cada jogo terá seu próprio módulo, recursos e atualizações independentes.", COLORS.Orange)
 
---========================================================
--- CARREGADOR DO MÓDULO DO JOGO
---========================================================
+local currentGamePage = CreatePage("Jogo atual")
+local currentGameCard = AddCard(libraryPage, 108, COLORS.Orange)
+local currentGameTitle = Text(currentGameCard, "IDENTIFICANDO EXPERIÊNCIA...", 15, COLORS.White, Enum.Font.GothamBold)
+currentGameTitle.Position = UDim2.fromOffset(16, 12)
+currentGameTitle.Size = UDim2.new(1, -32, 0, 25)
+local currentGameDescription = Text(currentGameCard, "Verificando se existe um módulo Fenix compatível.", 11, COLORS.Muted)
+currentGameDescription.Position = UDim2.fromOffset(16, 42)
+currentGameDescription.Size = UDim2.new(1, -32, 0, 42)
+currentGameDescription.TextWrapped = true
+
 local SUPPORTED_PLACE_ID = 74122653145285
 local MODULE_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
 local moduleLoaded = false
+local isSupportedGame = game.PlaceId == SUPPORTED_PLACE_ID
 
-local function LoadSteelFighters()
+if isSupportedGame then
+    currentGameTitle.Text = "STEEL FIGHTERS  •  JOGO COMPATÍVEL"
+    currentGameDescription.Text = "Este jogo possui um módulo Fenix disponível. Abra Jogo atual para acessar os recursos."
+else
+    currentGameTitle.Text = "JOGO ATUAL  •  SEM MÓDULO"
+    currentGameDescription.Text = "A experiência foi identificada, mas ainda não possui recursos cadastrados na biblioteca."
+end
+
+task.spawn(function()
+    local marketplace = game:GetService("MarketplaceService")
+    local ok, info = pcall(function()
+        return marketplace:GetProductInfo(game.PlaceId)
+    end)
+    if ok and info and type(info.Name) == "string" then
+        if isSupportedGame then
+            currentGameTitle.Text = info.Name .. "  •  DISPONÍVEL"
+        else
+            currentGameTitle.Text = info.Name .. "  •  EM EXPANSÃO"
+        end
+    end
+end)
+
+AddAction(libraryPage, {
+    Text = "Abrir jogo atual",
+    Description = "Carrega somente o módulo compatível com esta experiência.",
+    ButtonText = "ABRIR",
+    Callback = function()
+        ShowPage("Jogo atual")
+        if _G.FenixLoadCurrentGame then _G.FenixLoadCurrentGame() end
+    end
+})
+AddInfo(libraryPage, "MAIS JOGOS EM BREVE", "Estamos preparando a estrutura para adicionar novas experiências sem misturar os módulos.", COLORS.Red)
+
+AddInfo(currentGamePage, "JOGO ATUAL", "Os recursos do jogo selecionado serão exibidos nesta página.", COLORS.Orange)
+
+--========================================================
+-- CARREGADOR MODULAR DA BIBLIOTECA
+--========================================================
+local function LoadCurrentGame()
     ShowPage("Jogo atual")
-    if game.PlaceId ~= SUPPORTED_PLACE_ID then
-        Hub.Notify("Este jogo ainda não possui um módulo compatível.", true)
+    if not isSupportedGame then
+        Hub.Notify("Ainda não existe um módulo Fenix para esta experiência.", true)
         return
     end
     if moduleLoaded then
@@ -743,7 +787,7 @@ local function LoadSteelFighters()
     end
 
     Hub.ClearPage("Jogo atual")
-    AddInfo(gamePage, "CARREGANDO RECURSOS", "Verificando os recursos disponíveis para este jogo...", COLORS.Orange)
+    AddInfo(currentGamePage, "CARREGANDO RECURSOS", "Verificando os recursos disponíveis para este jogo...", COLORS.Orange)
 
     local ok, moduleOrError = pcall(function()
         local source = game:HttpGet(MODULE_URL)
@@ -755,7 +799,7 @@ local function LoadSteelFighters()
 
     if not ok then
         Hub.ClearPage("Jogo atual")
-        AddInfo(gamePage, "FALHA AO CARREGAR", tostring(moduleOrError), COLORS.Red)
+        AddInfo(currentGamePage, "FALHA AO CARREGAR", tostring(moduleOrError), COLORS.Red)
         Hub.Notify("Falha ao carregar módulo.", true)
         warn("[FENIX HUB] Download/compilação:", moduleOrError)
         return
@@ -763,7 +807,7 @@ local function LoadSteelFighters()
 
     if type(moduleOrError) ~= "table" or type(moduleOrError.Init) ~= "function" then
         Hub.ClearPage("Jogo atual")
-        AddInfo(gamePage, "MÓDULO INVÁLIDO", "O arquivo não retornou uma tabela com Init(Hub).", COLORS.Red)
+        AddInfo(currentGamePage, "MÓDULO INVÁLIDO", "O arquivo não retornou uma tabela com Init(Hub).", COLORS.Red)
         return
     end
 
@@ -772,7 +816,7 @@ local function LoadSteelFighters()
     end)
     if not initOk then
         Hub.ClearPage("Jogo atual")
-        AddInfo(gamePage, "ERRO NA INICIALIZAÇÃO", tostring(initError), COLORS.Red)
+        AddInfo(currentGamePage, "ERRO NA INICIALIZAÇÃO", tostring(initError), COLORS.Red)
         warn("[FENIX HUB] Init:", initError)
         return
     end
@@ -781,7 +825,7 @@ local function LoadSteelFighters()
     Hub.Notify("Jogo atual carregado.")
 end
 
-_G.FenixLoadSteelFighters = LoadSteelFighters
+_G.FenixLoadCurrentGame = LoadCurrentGame
 
 ShowPage("Início")
 for name, button in pairs(navButtons) do
