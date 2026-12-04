@@ -667,35 +667,60 @@ local espEnabled, showNames, showDistance, showHealth = false, true, true, true
 local espObjects={}
 local function ClearESP()
     for player,entry in pairs(espObjects) do
-        for _,object in ipairs(entry) do pcall(function() object:Destroy() end) end
+        for _,object in pairs(entry) do
+            if typeof(object)=="Instance" then pcall(function() object:Destroy() end) end
+        end
         espObjects[player]=nil
     end
 end
 local function BuildESP(player)
     if player==LocalPlayer or not player.Character or espObjects[player] then return end
     local character=player.Character
-    local highlight=New("Highlight",{Adornee=character,FillColor=C.Orange,OutlineColor=C.Red,FillTransparency=0.78,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},gui)
+    local highlight=New("Highlight",{Adornee=character,FillColor=C.Orange,OutlineColor=C.Red,FillTransparency=0.78,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},character)
     local root=character:FindFirstChild("HumanoidRootPart")
-    local billboard
+    local billboard, textLabel
     if root then
-        billboard=New("BillboardGui",{Adornee=root,Size=UDim2.fromOffset(150,42),StudsOffset=Vector3.new(0,3,0),AlwaysOnTop=true},gui)
-        local textLabel=New("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,TextColor3=C.White,TextStrokeTransparency=0.25,
+        billboard=New("BillboardGui",{Adornee=root,Size=UDim2.fromOffset(170,42),StudsOffset=Vector3.new(0,3,0),AlwaysOnTop=true},gui)
+        textLabel=New("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,TextColor3=C.White,TextStrokeTransparency=0.25,
             TextSize=11,Font=Enum.Font.GothamBold,TextWrapped=true},billboard)
-        Track(RunService.RenderStepped:Connect(function()
-            if not espEnabled or not billboard.Parent or not character.Parent then return end
-            local _,hum=CharacterParts()
-            local _,_,myRoot=CharacterParts()
-            local theirHum=character:FindFirstChildOfClass("Humanoid")
-            local theirRoot=character:FindFirstChild("HumanoidRootPart")
-            local parts={}
-            if showNames then table.insert(parts,player.DisplayName) end
-            if showDistance and myRoot and theirRoot then table.insert(parts,math.floor((myRoot.Position-theirRoot.Position).Magnitude).." studs") end
-            if showHealth and theirHum then table.insert(parts,"HP "..math.floor(theirHum.Health)) end
-            textLabel.Text=table.concat(parts," | ")
-        end))
     end
-    espObjects[player]={highlight,billboard}
+    local tracer=New("Frame",{Name="FenixTracer",AnchorPoint=Vector2.new(0,0.5),BackgroundColor3=C.Orange,
+        BorderSizePixel=0,Visible=false,ZIndex=18},gui)
+    espObjects[player]={Highlight=highlight,Billboard=billboard,Text=textLabel,Tracer=tracer,Character=character}
 end
+Track(RunService.RenderStepped:Connect(function()
+    if not espEnabled then return end
+    local camera=workspace.CurrentCamera
+    if not camera then return end
+    local _,_,myRoot=CharacterParts()
+    for player,entry in pairs(espObjects) do
+        local character=player.Character
+        local root=character and character:FindFirstChild("HumanoidRootPart")
+        local hum=character and character:FindFirstChildOfClass("Humanoid")
+        if not character or not root or not entry.Tracer.Parent then
+            for _,obj in pairs(entry) do if typeof(obj)=="Instance" then pcall(function() obj:Destroy() end) end end
+            espObjects[player]=nil
+        else
+            if entry.Highlight then entry.Highlight.Adornee=character end
+            if entry.Billboard then entry.Billboard.Adornee=root end
+            local point,onScreen=camera:WorldToViewportPoint(root.Position)
+            local center=Vector2.new(camera.ViewportSize.X/2,camera.ViewportSize.Y)
+            local finish=Vector2.new(point.X,point.Y)
+            local delta=finish-center
+            entry.Tracer.Visible=onScreen
+            entry.Tracer.Position=UDim2.fromOffset(center.X,center.Y)
+            entry.Tracer.Size=UDim2.fromOffset(delta.Magnitude,2)
+            entry.Tracer.Rotation=math.deg(math.atan2(delta.Y,delta.X))
+            if entry.Text then
+                local fields={}
+                if showNames then table.insert(fields,player.DisplayName) end
+                if showDistance and myRoot then table.insert(fields,math.floor((myRoot.Position-root.Position).Magnitude).." studs") end
+                if showHealth and hum then table.insert(fields,"HP "..math.floor(hum.Health)) end
+                entry.Text.Text=table.concat(fields," | ")
+            end
+        end
+    end
+end))
 local function RefreshESP()
     ClearESP()
     if espEnabled then
@@ -711,7 +736,7 @@ Hub.CreateToggle({Page="Visual",Text="Mostrar vida",Default=true,Callback=functi
 Track(Players.PlayerAdded:Connect(function(p) if espEnabled then task.wait(1); BuildESP(p) end end))
 Track(Players.PlayerRemoving:Connect(function(p)
     local entry=espObjects[p]
-    if entry then for _,o in ipairs(entry) do pcall(function() o:Destroy() end) end end
+    if entry then for _,o in pairs(entry) do if typeof(o)=="Instance" then pcall(function() o:Destroy() end) end end end
     espObjects[p]=nil
 end))
 
