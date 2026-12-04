@@ -280,8 +280,11 @@ local function FindNearestPlotArena()
     if ownedPlot then
         local plotNumber = tonumber(ownedPlot.Name)
         local arena = ownedPlot:FindFirstChild("Arena")
-        local targetCFrame, center = arena and GetArenaTarget(arena)
-        local minV, maxV = arena and GetWorldBounds(arena)
+        local targetCFrame, center, minV, maxV
+        if arena then
+            targetCFrame, center = GetArenaTarget(arena)
+            minV, maxV = GetWorldBounds(arena)
+        end
         if targetCFrame and minV and maxV then
             return {
                 Plot = plotNumber,
