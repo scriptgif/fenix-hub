@@ -411,9 +411,7 @@ local JogosSuportados = {
     {
         Name = "Steel Fighters",
 
-        Id = {
-            -- INSIRA AQUI O PLACEID DO STEEL FIGHTERS
-        },
+        Id = {74122653145285},
 
         Module = "SteelFighters.lua"
     },
