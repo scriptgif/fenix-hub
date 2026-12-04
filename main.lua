@@ -686,7 +686,7 @@ local function BuildESP(player)
     end
     local tracer=New("Frame",{Name="FenixTracer",AnchorPoint=Vector2.new(0,0.5),BackgroundColor3=C.Orange,
         BorderSizePixel=0,Visible=false,ZIndex=18},gui)
-    espObjects[player]={Highlight=highlight,Billboard=billboard,Text=textLabel,Tracer=tracer,Character=character}
+    espObjects[player]={Highlight=highlight,Billboard=billboard,Text=textLabel,Tracer=tracer}
 end
 Track(RunService.RenderStepped:Connect(function()
     if not espEnabled then return end
