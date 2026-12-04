@@ -278,12 +278,12 @@ function SteelFighters.Init(Hub)
     assert(type(Hub.CreateToggle) == "function", "Hub.CreateToggle não encontrado.")
     assert(type(Hub.ClearPage) == "function", "Hub.ClearPage não encontrado.")
 
-    Hub.ShowPage("Steel Fighters")
-    Hub.ClearPage("Steel Fighters")
-    Hub.SetTitle("STEEL FIGHTERS")
+    Hub.ShowPage("Jogo atual")
+    Hub.ClearPage("Jogo atual")
+    Hub.SetTitle("JOGO ATUAL")
 
     Hub.CreateButton({
-        Page = "Steel Fighters",
+        Page = "Jogo atual",
         Text = "Ir para o Junkyard",
         Description = "Movimento suave até o ponto Junkyard.",
         ButtonText = "IR",
@@ -295,7 +295,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Steel Fighters",
+        Page = "Jogo atual",
         Text = "Ir para a Arena / Boss",
         Description = "Movimento suave até ArenaSpawn.",
         ButtonText = "IR",
@@ -307,7 +307,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateToggle({
-        Page = "Steel Fighters",
+        Page = "Jogo atual",
         Text = "Auto Scrap",
         Description = "Coleta ferro com ProximityPrompt.",
         DisabledDescription = "Desligado • a base será salva ao ativar.",
@@ -319,7 +319,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Steel Fighters",
+        Page = "Jogo atual",
         Text = "Salvar base novamente",
         Description = "Atualiza o ponto para onde o Auto Scrap retorna.",
         ButtonText = "SALVAR",
@@ -332,7 +332,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Steel Fighters",
+        Page = "Jogo atual",
         Text = "Velocidade normal",
         Description = "Restaura WalkSpeed para 16.",
         ButtonText = "RESETAR",
@@ -342,7 +342,7 @@ function SteelFighters.Init(Hub)
     })
 
     Hub.CreateButton({
-        Page = "Steel Fighters",
+        Page = "Jogo atual",
         Text = "Velocidade rápida",
         Description = "Define WalkSpeed para 32.",
         ButtonText = "ATIVAR",
