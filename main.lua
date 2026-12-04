@@ -1,462 +1,495 @@
---==================================================
--- FENIX HUB | V2.6
--- Interface principal + carregamento modular
---==================================================
+--========================================================
+-- FENIX HUB | V3.0
+-- Interface reconstruida: navegação, cartões, toggles e sliders
+--========================================================
 
--- [[ SERVIÇOS ]]
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- [[ CARREGAR CONFIGURAÇÃO EXTERNA ]]
-local CONFIG_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/FenixConfig.lua"
-local DEFAULT_CONFIG = {
-    Name = "FENIX HUB",
-    Version = "V2.6",
-    MenuVisible = true,
-    Theme = {
-        Background = Color3.fromRGB(15, 12, 16),
-        Panel = Color3.fromRGB(25, 20, 27),
-        Card = Color3.fromRGB(37, 30, 40),
-        Red = Color3.fromRGB(190, 35, 55),
-        Orange = Color3.fromRGB(255, 130, 35),
-        White = Color3.fromRGB(255, 255, 255),
-        Muted = Color3.fromRGB(165, 155, 170)
-    }
+local VERSION = "V3.0"
+local COLORS = {
+    Background = Color3.fromRGB(10, 10, 13),
+    Panel = Color3.fromRGB(18, 18, 23),
+    Card = Color3.fromRGB(27, 27, 34),
+    CardHover = Color3.fromRGB(38, 29, 34),
+    Red = Color3.fromRGB(225, 35, 55),
+    RedDark = Color3.fromRGB(105, 20, 32),
+    Orange = Color3.fromRGB(255, 125, 45),
+    White = Color3.fromRGB(245, 243, 245),
+    Muted = Color3.fromRGB(155, 153, 163),
+    Green = Color3.fromRGB(70, 205, 115),
+    Off = Color3.fromRGB(65, 65, 75)
 }
 
-local FenixConfig = DEFAULT_CONFIG
-if type(loadstring) == "function" then
-    local ok, result = pcall(function()
-        local source = game:HttpGet(CONFIG_URL)
-        assert(type(source) == "string" and #source > 0, "Configuração vazia.")
-        local chunk, compileError = loadstring(source)
-        assert(type(chunk) == "function", compileError or "Falha ao compilar configuração.")
-        return chunk()
+-- Remove somente a versão anterior do Fenix Hub.
+for _, container in ipairs({PlayerGui, game:GetService("CoreGui")}) do
+    pcall(function()
+        local old = container:FindFirstChild("FenixHub")
+        if old then old:Destroy() end
     end)
-    if ok and type(result) == "table" and type(result.Theme) == "table" then
-        FenixConfig = result
-    else
-        warn("[FENIX HUB] Configuração remota falhou; usando padrão:", result)
-    end
-else
-    warn("[FENIX HUB] Este ambiente não disponibiliza loadstring; usando configuração padrão.")
 end
 
-local C = FenixConfig.Theme
-
--- [[ JOGOS SUPORTADOS ]]
-local JogosSuportados = {
-    {
-        Name = "Steel Fighters",
-        Id = {74122653145285},
-        ScriptUrl = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
-    }
-}
-
--- [[ LIMPAR INTERFACE ANTIGA ]]
-local OldGui = PlayerGui:FindFirstChild("FenixHub")
-if OldGui then OldGui:Destroy() end
-
--- [[ FUNÇÕES DE INTERFACE ]]
-local function Create(class, properties, parent)
-    local object = Instance.new(class)
-    for property, value in pairs(properties or {}) do
-        object[property] = value
+local function New(className, properties, parent)
+    local object = Instance.new(className)
+    for key, value in pairs(properties or {}) do
+        object[key] = value
     end
     object.Parent = parent
     return object
 end
 
-local function AddCorner(object, radius)
-    Create("UICorner", {CornerRadius = UDim.new(0, radius or 8)}, object)
+local function Corner(parent, radius)
+    return New("UICorner", {CornerRadius = UDim.new(0, radius or 10)}, parent)
 end
 
-local function AddStroke(object, color, thickness)
-    return Create("UIStroke", {
-        Color = color or C.Red,
+local function Stroke(parent, color, thickness, transparency)
+    return New("UIStroke", {
+        Color = color or COLORS.Red,
         Thickness = thickness or 1,
-        Transparency = 0.2
-    }, object)
+        Transparency = transparency or 0.15
+    }, parent)
 end
 
--- [[ SCREEN GUI ]]
-local ScreenGui = Create("ScreenGui", {
+local function Text(parent, value, size, color, font, alignment)
+    return New("TextLabel", {
+        BackgroundTransparency = 1,
+        Text = value or "",
+        TextSize = size or 14,
+        TextColor3 = color or COLORS.White,
+        Font = font or Enum.Font.Gotham,
+        TextXAlignment = alignment or Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center
+    }, parent)
+end
+
+--========================================================
+-- GUI RAIZ
+--========================================================
+local ScreenGui = New("ScreenGui", {
     Name = "FenixHub",
     ResetOnSpawn = false,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    IgnoreGuiInset = true,
+    DisplayOrder = 999,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    Enabled = true
 }, PlayerGui)
 
--- [[ JANELA PRINCIPAL ]]
-local MainFrame = Create("Frame", {
-    Name = "MainFrame",
-    Size = UDim2.fromOffset(780, 520),
-    Position = UDim2.new(0.5, -390, 0.5, -260),
-    BackgroundColor3 = C.Background,
+local Main = New("Frame", {
+    Name = "Main",
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(850, 570),
+    BackgroundColor3 = COLORS.Background,
     BorderSizePixel = 0,
-    ClipsDescendants = true
+    ClipsDescendants = true,
+    ZIndex = 1
 }, ScreenGui)
-AddCorner(MainFrame, 15)
-AddStroke(MainFrame, C.Red, 1.5)
+Corner(Main, 14)
+Stroke(Main, COLORS.Red, 1.5, 0.05)
 
--- [[ ESCALA RESPONSIVA ]]
-local UIScale = Create("UIScale", {Scale = 1}, MainFrame)
+local Scale = New("UIScale", {Scale = 1}, Main)
 local function UpdateScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
-    local viewport = camera.ViewportSize
-    UIScale.Scale = math.clamp(math.min(viewport.X / 810, viewport.Y / 550), 0.55, 1)
+    local view = camera.ViewportSize
+    Scale.Scale = math.clamp(math.min(view.X / 890, view.Y / 610), 0.48, 1)
 end
 UpdateScale()
 if workspace.CurrentCamera then
     workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(UpdateScale)
 end
 
--- [[ CABEÇALHO ]]
-local Header = Create("Frame", {
+--========================================================
+-- CABEÇALHO
+--========================================================
+local Header = New("Frame", {
     Name = "Header",
-    Size = UDim2.new(1, 0, 0, 86),
-    BackgroundColor3 = Color3.fromRGB(28, 12, 18),
-    BorderSizePixel = 0
-}, MainFrame)
-AddCorner(Header, 15)
+    Size = UDim2.new(1, 0, 0, 82),
+    BackgroundColor3 = Color3.fromRGB(35, 12, 18),
+    BorderSizePixel = 0,
+    ZIndex = 2
+}, Main)
+Corner(Header, 14)
 
-Create("TextLabel", {
-    Name = "Title",
-    Size = UDim2.fromOffset(300, 42),
-    Position = UDim2.fromOffset(22, 10),
-    BackgroundTransparency = 1,
-    Text = FenixConfig.Name,
-    TextColor3 = C.White,
-    Font = Enum.Font.GothamBold,
-    TextSize = 29,
-    TextXAlignment = Enum.TextXAlignment.Left
+local HeaderAccent = New("Frame", {
+    Position = UDim2.new(0, 0, 1, -3),
+    Size = UDim2.new(1, 0, 0, 3),
+    BackgroundColor3 = COLORS.Red,
+    BorderSizePixel = 0,
+    ZIndex = 3
 }, Header)
 
-Create("TextLabel", {
-    Size = UDim2.fromOffset(300, 22),
-    Position = UDim2.fromOffset(25, 52),
-    BackgroundTransparency = 1,
-    Text = "VOE MAIS ALTO • " .. tostring(FenixConfig.Version),
-    TextColor3 = C.Orange,
-    Font = Enum.Font.GothamSemibold,
-    TextSize = 11,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, Header)
+Text(Header, "🔥", 38, COLORS.Orange, Enum.Font.GothamBlack).Size = UDim2.fromOffset(60, 60)
+local Title = Text(Header, "FENIX HUB", 27, COLORS.White, Enum.Font.GothamBlack)
+Title.Position = UDim2.fromOffset(70, 8)
+Title.Size = UDim2.fromOffset(270, 38)
+local Subtitle = Text(Header, "DOMINE O JOGO  •  " .. VERSION, 10, COLORS.Orange, Enum.Font.GothamBold)
+Subtitle.Position = UDim2.fromOffset(73, 46)
+Subtitle.Size = UDim2.fromOffset(260, 18)
 
-Create("TextLabel", {
-    Size = UDim2.fromOffset(50, 50),
-    Position = UDim2.new(1, -95, 0, 12),
-    BackgroundTransparency = 1,
-    Text = "🔥",
-    TextSize = 32
+local StatusPill = New("Frame", {
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -105, 0.5, 0),
+    Size = UDim2.fromOffset(115, 30),
+    BackgroundColor3 = Color3.fromRGB(42, 25, 30),
+    BorderSizePixel = 0,
+    ZIndex = 4
 }, Header)
+Corner(StatusPill, 15)
+Text(StatusPill, "●  ONLINE", 10, COLORS.Green, Enum.Font.GothamBold, Enum.TextXAlignment.Center).Size = UDim2.fromScale(1, 1)
 
-local CloseButton = Create("TextButton", {
-    Size = UDim2.fromOffset(34, 30),
-    Position = UDim2.new(1, -48, 0, 12),
-    BackgroundColor3 = Color3.fromRGB(75, 22, 30),
+local Minimize = New("TextButton", {
+    Name = "Minimize",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -14, 0, 24),
+    Size = UDim2.fromOffset(34, 32),
+    BackgroundColor3 = COLORS.RedDark,
     Text = "—",
-    TextColor3 = C.White,
-    TextSize = 20,
-    Font = Enum.Font.GothamBold
+    TextColor3 = COLORS.White,
+    TextSize = 18,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = true,
+    ZIndex = 5
 }, Header)
-AddCorner(CloseButton, 7)
+Corner(Minimize, 7)
 
--- [[ ARRASTAR JANELA ]]
-local dragging, dragInput, dragStart, startPosition
-Header.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPosition = MainFrame.Position
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
-            end
-        end)
-    end
-end)
-Header.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragInput = input
-    end
-end)
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and input == dragInput then
-        local delta = input.Position - dragStart
-        MainFrame.Position = UDim2.new(
-            startPosition.X.Scale, startPosition.X.Offset + delta.X,
-            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
-        )
-    end
-end)
+--========================================================
+-- ÁREA LATERAL E PÁGINAS
+--========================================================
+local Sidebar = New("Frame", {
+    Name = "Sidebar",
+    Position = UDim2.fromOffset(12, 96),
+    Size = UDim2.new(0, 178, 1, -108),
+    BackgroundColor3 = COLORS.Panel,
+    BorderSizePixel = 0,
+    ZIndex = 2
+}, Main)
+Corner(Sidebar, 10)
 
+local NavLayout = New("UIListLayout", {
+    Padding = UDim.new(0, 7),
+    SortOrder = Enum.SortOrder.LayoutOrder
+}, Sidebar)
+New("UIPadding", {
+    PaddingTop = UDim.new(0, 12),
+    PaddingLeft = UDim.new(0, 9),
+    PaddingRight = UDim.new(0, 9),
+    PaddingBottom = UDim.new(0, 10)
+}, Sidebar)
 
--- [[ CONTROLE VISUAL DE FUNÇÕES ATIVAR/DESATIVAR ]]
-function Hub.CreateToggle(options)
-    options = options or {}
-    local parent = options.Parent or Page
-    local accent = options.AccentColor or C.Orange
-    local enabled = options.Default == true
-    HubButtonOrder = HubButtonOrder + 1
+local Content = New("Frame", {
+    Name = "Content",
+    Position = UDim2.fromOffset(202, 96),
+    Size = UDim2.new(1, -214, 1, -108),
+    BackgroundColor3 = COLORS.Panel,
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+    ZIndex = 2
+}, Main)
+Corner(Content, 10)
 
-    local card = Create("Frame", {
-        Name = "ModuleToggle_" .. tostring(HubButtonOrder),
-        Size = UDim2.new(1, -12, 0, 66),
-        BackgroundColor3 = C.Card,
+local PageHeading = Text(Content, "INÍCIO", 20, COLORS.Orange, Enum.Font.GothamBold)
+PageHeading.Position = UDim2.fromOffset(18, 10)
+PageHeading.Size = UDim2.new(1, -36, 0, 32)
+
+local PageHolder = New("Frame", {
+    Position = UDim2.fromOffset(12, 50),
+    Size = UDim2.new(1, -24, 1, -62),
+    BackgroundTransparency = 1,
+    ClipsDescendants = true,
+    ZIndex = 3
+}, Content)
+
+local Pages = {}
+local CurrentPageName = "Início"
+local function CreatePage(name)
+    if Pages[name] then return Pages[name] end
+    local page = New("ScrollingFrame", {
+        Name = "Page_" .. name:gsub("%W", ""),
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        LayoutOrder = HubButtonOrder
+        ScrollBarThickness = 4,
+        ScrollBarImageColor3 = COLORS.Red,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        Visible = false,
+        ZIndex = 3
+    }, PageHolder)
+    New("UIListLayout", {
+        FillDirection = Enum.FillDirection.Vertical,
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        Padding = UDim.new(0, 10),
+        SortOrder = Enum.SortOrder.LayoutOrder
+    }, page)
+    New("UIPadding", {
+        PaddingTop = UDim.new(0, 5),
+        PaddingBottom = UDim.new(0, 12),
+        PaddingLeft = UDim.new(0, 5),
+        PaddingRight = UDim.new(0, 5)
+    }, page)
+    Pages[name] = page
+    return page
+end
+
+local function ShowPage(name)
+    local page = CreatePage(name)
+    for pageName, pageObject in pairs(Pages) do
+        pageObject.Visible = pageName == name
+    end
+    CurrentPageName = name
+    PageHeading.Text = string.upper(name)
+end
+
+--========================================================
+-- COMPONENTES VISUAIS
+--========================================================
+local function AddCard(parent, height, accent)
+    local card = New("Frame", {
+        Size = UDim2.new(1, -10, 0, height or 72),
+        BackgroundColor3 = COLORS.Card,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 4
     }, parent)
-    AddCorner(card, 10)
-    local outline = AddStroke(card, accent, 1)
+    Corner(card, 9)
+    Stroke(card, accent or Color3.fromRGB(75, 45, 52), 1, 0.35)
+    return card
+end
 
-    local title = Create("TextLabel", {
-        Name = "Title",
-        Position = UDim2.fromOffset(14, 7),
-        Size = UDim2.new(1, -130, 0, 24),
-        BackgroundTransparency = 1,
-        Text = options.Text or "Função",
-        TextColor3 = C.White,
-        Font = Enum.Font.GothamSemibold,
-        TextSize = 14,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd
+local function AddInfo(parent, heading, body, accent)
+    local card = AddCard(parent, 86, accent or COLORS.Red)
+    local stripe = New("Frame", {
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(0, 4, 1, 0),
+        BackgroundColor3 = accent or COLORS.Red,
+        BorderSizePixel = 0,
+        ZIndex = 5
     }, card)
+    local h = Text(card, heading, 15, COLORS.White, Enum.Font.GothamBold)
+    h.Position = UDim2.fromOffset(16, 10)
+    h.Size = UDim2.new(1, -30, 0, 24)
+    local b = Text(card, body, 11, COLORS.Muted, Enum.Font.Gotham)
+    b.Position = UDim2.fromOffset(16, 36)
+    b.Size = UDim2.new(1, -30, 0, 40)
+    b.TextWrapped = true
+    b.TextYAlignment = Enum.TextYAlignment.Top
+    return card
+end
 
-    local description = Create("TextLabel", {
-        Name = "Description",
-        Position = UDim2.fromOffset(14, 33),
-        Size = UDim2.new(1, -130, 0, 20),
-        BackgroundTransparency = 1,
-        Text = options.Description or "Toque para alterar o estado",
-        TextColor3 = C.Muted,
-        Font = Enum.Font.Gotham,
-        TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextTruncate = Enum.TextTruncate.AtEnd
-    }, card)
+local function AddAction(parent, options)
+    options = options or {}
+    local card = AddCard(parent, options.Height or 66, options.AccentColor or COLORS.Red)
+    local title = Text(card, options.Text or "Ação", 14, COLORS.White, Enum.Font.GothamSemibold)
+    title.Position = UDim2.fromOffset(14, 7)
+    title.Size = UDim2.new(1, -150, 0, 24)
+    local desc = Text(card, options.Description or "Pressione para executar esta ação.", 10, COLORS.Muted)
+    desc.Position = UDim2.fromOffset(14, 32)
+    desc.Size = UDim2.new(1, -150, 0, 20)
+    desc.TextTruncate = Enum.TextTruncate.AtEnd
 
-    local toggle = Create("TextButton", {
-        Name = "ToggleButton",
+    local button = New("TextButton", {
         AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -12, 0.5, 0),
-        Size = UDim2.fromOffset(104, 38),
-        BackgroundColor3 = Color3.fromRGB(65, 48, 52),
-        Text = "",
-        AutoButtonColor = false
-    }, card)
-    AddCorner(toggle, 9)
-
-    local status = Create("TextLabel", {
-        Name = "Status",
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 1,
-        Text = "",
-        TextColor3 = C.White,
+        Size = UDim2.fromOffset(116, 38),
+        BackgroundColor3 = COLORS.RedDark,
+        Text = options.ButtonText or "EXECUTAR",
+        TextColor3 = COLORS.White,
+        TextSize = 11,
         Font = Enum.Font.GothamBold,
-        TextSize = 11
-    }, toggle)
+        AutoButtonColor = true,
+        ZIndex = 6
+    }, card)
+    Corner(button, 8)
+    button.Activated:Connect(function()
+        button.Text = "AGUARDE..."
+        local ok, err = pcall(function()
+            if type(options.Callback) == "function" then options.Callback() end
+        end)
+        if not ok then
+            warn("[FENIX HUB] Ação falhou:", err)
+            button.Text = "ERRO"
+            button.BackgroundColor3 = COLORS.Red
+        else
+            button.Text = options.SuccessText or "CONCLUÍDO"
+            button.BackgroundColor3 = Color3.fromRGB(35, 100, 58)
+        end
+        task.delay(1.1, function()
+            if button and button.Parent then
+                button.Text = options.ButtonText or "EXECUTAR"
+                button.BackgroundColor3 = COLORS.RedDark
+            end
+        end)
+    end)
+    return card
+end
 
-    local function render()
-        status.Text = enabled and "●  ATIVADO" or "○  DESATIVADO"
-        status.TextColor3 = enabled and Color3.fromRGB(125, 255, 155) or C.Muted
-        toggle.BackgroundColor3 = enabled and Color3.fromRGB(35, 105, 62) or Color3.fromRGB(65, 48, 52)
-        outline.Color = enabled and Color3.fromRGB(65, 190, 105) or accent
-        description.Text = enabled and (options.EnabledDescription or "Função em execução") or (options.DisabledDescription or "Função desligada")
+local function AddToggle(parent, options)
+    options = options or {}
+    local enabled = options.Default == true
+    local card = AddCard(parent, 68, enabled and COLORS.Green or COLORS.Red)
+    local title = Text(card, options.Text or "Função", 14, COLORS.White, Enum.Font.GothamSemibold)
+    title.Position = UDim2.fromOffset(14, 7)
+    title.Size = UDim2.new(1, -150, 0, 24)
+    local desc = Text(card, "", 10, COLORS.Muted)
+    desc.Position = UDim2.fromOffset(14, 34)
+    desc.Size = UDim2.new(1, -150, 0, 20)
+
+    local button = New("TextButton", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(116, 38),
+        BackgroundColor3 = COLORS.Off,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 6
+    }, card)
+    Corner(button, 9)
+    local dot = New("Frame", {
+        Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.fromOffset(7, 7),
+        BackgroundColor3 = COLORS.White,
+        BorderSizePixel = 0,
+        ZIndex = 7
+    }, button)
+    Corner(dot, 12)
+    local stateText = Text(button, "", 10, COLORS.White, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+    stateText.Size = UDim2.fromScale(1, 1)
+    stateText.ZIndex = 7
+
+    local function Render()
+        if enabled then
+            button.BackgroundColor3 = Color3.fromRGB(28, 112, 62)
+            dot.Position = UDim2.new(1, -31, 0, 7)
+            stateText.Text = "ON"
+            stateText.TextXAlignment = Enum.TextXAlignment.Left
+            stateText.Position = UDim2.fromOffset(12, 0)
+            desc.Text = options.EnabledDescription or "Função ativada"
+            Stroke(card, COLORS.Green, 1, 0.15).Parent = card
+        else
+            button.BackgroundColor3 = COLORS.Off
+            dot.Position = UDim2.fromOffset(7, 7)
+            stateText.Text = "OFF"
+            stateText.TextXAlignment = Enum.TextXAlignment.Right
+            stateText.Position = UDim2.fromOffset(-12, 0)
+            desc.Text = options.DisabledDescription or "Função desativada"
+        end
     end
 
-    local function setEnabled(value)
+    local function Set(value)
         value = value == true
         if enabled == value then return end
         enabled = value
-        render()
+        Render()
         if type(options.Callback) == "function" then
             local ok, err = pcall(options.Callback, enabled)
             if not ok then
-                warn("[FENIX HUB] Erro ao alterar função:", err)
+                warn("[FENIX HUB] Toggle falhou:", err)
                 enabled = not enabled
-                render()
+                Render()
             end
         end
     end
 
-    toggle.Activated:Connect(function()
-        setEnabled(not enabled)
-    end)
-    render()
-
-    return {
-        Set = setEnabled,
-        Get = function() return enabled end,
-        Button = toggle,
-        Card = card
-    }
+    button.Activated:Connect(function() Set(not enabled) end)
+    Render()
+    return {Set = Set, Get = function() return enabled end, Card = card}
 end
 
--- [[ MENU LATERAL ]]
-local Sidebar = Create("Frame", {
-    Name = "Sidebar",
-    Position = UDim2.fromOffset(12, 98),
-    Size = UDim2.new(0, 170, 1, -110),
-    BackgroundColor3 = C.Panel,
-    BorderSizePixel = 0
-}, MainFrame)
-AddCorner(Sidebar, 10)
-Create("UIListLayout", {
-    Padding = UDim.new(0, 6),
-    SortOrder = Enum.SortOrder.LayoutOrder
-}, Sidebar)
-Create("UIPadding", {
-    PaddingTop = UDim.new(0, 10),
-    PaddingLeft = UDim.new(0, 10),
-    PaddingRight = UDim.new(0, 10)
-}, Sidebar)
+local function AddSlider(parent, options)
+    options = options or {}
+    local minimum = options.Min or 0
+    local maximum = options.Max or 100
+    local value = math.clamp(options.Default or minimum, minimum, maximum)
+    local card = AddCard(parent, 88, COLORS.Red)
+    local title = Text(card, options.Text or "Ajuste", 13, COLORS.White, Enum.Font.GothamSemibold)
+    title.Position = UDim2.fromOffset(14, 7)
+    title.Size = UDim2.new(1, -100, 0, 22)
+    local valueLabel = Text(card, tostring(value) .. (options.Suffix or ""), 13, COLORS.Orange, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+    valueLabel.Position = UDim2.new(1, -84, 0, 7)
+    valueLabel.Size = UDim2.fromOffset(68, 22)
 
--- [[ ÁREA DE CONTEÚDO ]]
-local Content = Create("Frame", {
-    Name = "Content",
-    Position = UDim2.fromOffset(192, 98),
-    Size = UDim2.new(1, -204, 1, -110),
-    BackgroundColor3 = C.Panel,
-    BorderSizePixel = 0
-}, MainFrame)
-AddCorner(Content, 10)
+    local track = New("TextButton", {
+        Position = UDim2.new(0, 15, 0, 52),
+        Size = UDim2.new(1, -30, 0, 10),
+        BackgroundColor3 = COLORS.Off,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 6
+    }, card)
+    Corner(track, 5)
+    local fill = New("Frame", {
+        Size = UDim2.new((value - minimum) / math.max(maximum - minimum, 1), 0, 1, 0),
+        BackgroundColor3 = COLORS.Red,
+        BorderSizePixel = 0,
+        ZIndex = 7
+    }, track)
+    Corner(fill, 5)
+    local knob = New("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new((value - minimum) / math.max(maximum - minimum, 1), 0, 0.5, 0),
+        Size = UDim2.fromOffset(18, 18),
+        BackgroundColor3 = COLORS.Orange,
+        BorderSizePixel = 0,
+        ZIndex = 8
+    }, track)
+    Corner(knob, 9)
 
-local PageTitle = Create("TextLabel", {
-    Size = UDim2.new(1, -24, 0, 32),
-    Position = UDim2.fromOffset(15, 12),
-    BackgroundTransparency = 1,
-    Text = "INÍCIO",
-    TextColor3 = C.Orange,
-    Font = Enum.Font.GothamBold,
-    TextSize = 20,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, Content)
-
-local Page = Create("ScrollingFrame", {
-    Name = "Page",
-    Position = UDim2.fromOffset(12, 52),
-    Size = UDim2.new(1, -24, 1, -62),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    CanvasSize = UDim2.new(),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y
-}, Content)
-
-local PageLayout = Create("UIListLayout", {
-    FillDirection = Enum.FillDirection.Vertical,
-    HorizontalAlignment = Enum.HorizontalAlignment.Center,
-    Padding = UDim.new(0, 12),
-    SortOrder = Enum.SortOrder.LayoutOrder
-}, Page)
-Create("UIPadding", {
-    PaddingTop = UDim.new(0, 4),
-    PaddingBottom = UDim.new(0, 8),
-    PaddingLeft = UDim.new(0, 4),
-    PaddingRight = UDim.new(0, 4)
-}, Page)
-
--- [[ BOTÃO FLUTUANTE ]]
-local FloatingButton = Create("TextButton", {
-    Name = "FenixButton",
-    Size = UDim2.fromOffset(64, 64),
-    Position = UDim2.new(0, 18, 0.5, -32),
-    BackgroundColor3 = Color3.fromRGB(35, 15, 20),
-    Text = "🐦‍🔥",
-    TextSize = 31,
-    TextColor3 = C.White,
-    Visible = false
-}, ScreenGui)
-AddCorner(FloatingButton, 32)
-AddStroke(FloatingButton, C.Orange, 2)
-Create("UIGradient", {
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(95, 20, 28)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(22, 12, 20))
-    }),
-    Rotation = 45
-}, FloatingButton)
-Create("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 12),
-    Position = UDim2.new(0, 0, 1, -13),
-    BackgroundTransparency = 1,
-    Text = "FENIX",
-    TextColor3 = C.Orange,
-    Font = Enum.Font.GothamBold,
-    TextSize = 7
-}, FloatingButton)
-
--- [[ CONTROLE DO MENU ]]
-CloseButton.Activated:Connect(function()
-    MainFrame.Visible = false
-    FloatingButton.Visible = true
-end)
--- O botão flutuante também pode ser arrastado no PC e no celular.
-local floatDragging = false
-local floatMoved = false
-local floatStart, floatPosition
-local floatInput
-FloatingButton.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        floatDragging = true
-        floatMoved = false
-        floatStart = input.Position
-        floatPosition = FloatingButton.Position
-        floatInput = input
-    end
-end)
-UserInputService.InputChanged:Connect(function(input)
-    if not floatDragging then return end
-    if input == floatInput or input.UserInputType == Enum.UserInputType.MouseMovement then
-        local delta = input.Position - floatStart
-        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-            floatMoved = true
-        end
-        if floatMoved then
-            FloatingButton.Position = UDim2.new(
-                floatPosition.X.Scale, floatPosition.X.Offset + delta.X,
-                floatPosition.Y.Scale, floatPosition.Y.Offset + delta.Y
-            )
+    local dragging = false
+    local function SetFromX(x)
+        local width = math.max(track.AbsoluteSize.X, 1)
+        local alpha = math.clamp((x - track.AbsolutePosition.X) / width, 0, 1)
+        value = math.floor(minimum + (maximum - minimum) * alpha + 0.5)
+        local normalized = (value - minimum) / math.max(maximum - minimum, 1)
+        fill.Size = UDim2.new(normalized, 0, 1, 0)
+        knob.Position = UDim2.new(normalized, 0, 0.5, 0)
+        valueLabel.Text = tostring(value) .. (options.Suffix or "")
+        if type(options.Callback) == "function" then
+            local ok, err = pcall(options.Callback, value)
+            if not ok then warn("[FENIX HUB] Slider falhou:", err) end
         end
     end
-end)
-UserInputService.InputEnded:Connect(function(input)
-    if floatDragging and (input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch) then
-        floatDragging = false
-        if not floatMoved then
-            MainFrame.Visible = true
-            FloatingButton.Visible = false
-        end
-    end
-end)
-UserInputService.InputBegan:Connect(function(input, processed)
-    if processed then return end
-    if input.KeyCode == Enum.KeyCode.Insert then
-        FenixConfig.MenuVisible = not FenixConfig.MenuVisible
-        MainFrame.Visible = FenixConfig.MenuVisible
-        FloatingButton.Visible = not FenixConfig.MenuVisible
-    end
-end)
 
--- [[ API DO HUB ]]
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            SetFromX(input.Position.X)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            SetFromX(input.Position.X)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    return {Get = function() return value end, Set = function(v) SetFromX(track.AbsolutePosition.X + track.AbsoluteSize.X * ((v - minimum) / math.max(maximum - minimum, 1))) end, Card = card}
+end
+
+--========================================================
+-- API PARA MÓDULOS
+--========================================================
 local Hub = {
-    Config = FenixConfig,
-    Colors = C,
-    Page = Page,
-    PageTitle = PageTitle,
+    Colors = COLORS,
     ScreenGui = ScreenGui,
-    MainFrame = MainFrame
+    MainFrame = Main,
+    Pages = Pages
 }
 
-function Hub.ClearPage()
-    for _, child in ipairs(Page:GetChildren()) do
+function Hub.ShowPage(name)
+    ShowPage(name)
+end
+
+function Hub.ClearPage(name)
+    local page = Pages[name or CurrentPageName]
+    if not page then return end
+    for _, child in ipairs(page:GetChildren()) do
         if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
             child:Destroy()
         end
@@ -464,155 +497,271 @@ function Hub.ClearPage()
 end
 
 function Hub.SetTitle(value)
-    PageTitle.Text = string.upper(tostring(value or "FENIX HUB"))
+    PageHeading.Text = string.upper(tostring(value or "FENIX HUB"))
 end
-
-local HubButtonOrder = 0
 
 function Hub.CreateButton(options)
     options = options or {}
-    local parent = options.Parent or Page
-    local accent = options.AccentColor or C.Orange
-    HubButtonOrder = HubButtonOrder + 1
+    local page = Pages[options.Page or CurrentPageName] or CreatePage(options.Page or CurrentPageName)
+    return AddAction(page, options)
+end
 
-    local card = Create("Frame", {
-        Name = "ModuleButton_" .. tostring(HubButtonOrder),
-        Size = UDim2.new(1, -12, 0, 58),
-        BackgroundColor3 = C.Card,
-        BorderSizePixel = 0,
-        LayoutOrder = HubButtonOrder
-    }, parent)
-    AddCorner(card, 10)
-    AddStroke(card, accent, 1)
+function Hub.CreateToggle(options)
+    options = options or {}
+    local page = Pages[options.Page or CurrentPageName] or CreatePage(options.Page or CurrentPageName)
+    return AddToggle(page, options)
+end
 
-    local tag = Create("TextLabel", {
-        Size = UDim2.fromOffset(72, 26),
-        Position = UDim2.new(0, 12, 0.5, -13),
-        BackgroundColor3 = C.Background,
-        Text = options.Tag or "MOD",
-        TextColor3 = accent,
-        Font = Enum.Font.GothamBold,
-        TextSize = 10,
-        TextWrapped = true
-    }, card)
-    AddCorner(tag, 7)
+function Hub.CreateSlider(options)
+    options = options or {}
+    local page = Pages[options.Page or CurrentPageName] or CreatePage(options.Page or CurrentPageName)
+    return AddSlider(page, options)
+end
 
-    local button = Create("TextButton", {
-        Size = UDim2.new(1, -104, 1, -8),
-        Position = UDim2.fromOffset(96, 4),
-        BackgroundColor3 = Color3.fromRGB(45, 34, 47),
-        BackgroundTransparency = 0.15,
-        Text = options.Text or "Botão",
-        TextColor3 = C.White,
+function Hub.Notify(message, isError)
+    StatusPill.BackgroundColor3 = isError and COLORS.RedDark or Color3.fromRGB(42, 25, 30)
+    local label = StatusPill:FindFirstChildWhichIsA("TextLabel")
+    if label then
+        label.Text = isError and "●  ATENÇÃO" or "●  OK"
+        label.TextColor3 = isError and COLORS.White or COLORS.Green
+    end
+    warn("[FENIX HUB] " .. tostring(message))
+end
+
+--========================================================
+-- NAVEGAÇÃO
+--========================================================
+local navButtons = {}
+local function AddNav(name, icon)
+    local button = New("TextButton", {
+        Size = UDim2.new(1, 0, 0, 42),
+        BackgroundColor3 = COLORS.Card,
+        Text = icon .. "   " .. name,
+        TextColor3 = COLORS.Muted,
+        TextSize = 12,
         Font = Enum.Font.GothamSemibold,
-        TextSize = 14,
-        TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        AutoButtonColor = true
-    }, card)
-    AddCorner(button, 8)
-
+        AutoButtonColor = false,
+        ZIndex = 4
+    }, Sidebar)
+    Corner(button, 8)
+    New("UIPadding", {PaddingLeft = UDim.new(0, 12)}, button)
+    navButtons[name] = button
     button.Activated:Connect(function()
-        button.TextColor3 = accent
-        if typeof(options.Callback) == "function" then
-            local ok, err = pcall(options.Callback)
-            if not ok then
-                button.TextColor3 = C.Red
-                warn("[FENIX HUB] Erro no botão:", err)
-            else
-                button.TextColor3 = C.Orange
-            end
+        ShowPage(name)
+        for navName, nav in pairs(navButtons) do
+            local active = navName == name
+            nav.BackgroundColor3 = active and COLORS.RedDark or COLORS.Card
+            nav.TextColor3 = active and COLORS.White or COLORS.Muted
         end
-        task.delay(0.35, function()
-            if button and button.Parent then
-                button.TextColor3 = C.White
-            end
-        end)
     end)
-
     return button
 end
 
--- [[ MENU LATERAL ]]
-local function CreateSidebarButton(text, onClick)
-    local btn = Create("TextButton", {
-        Size = UDim2.new(1, 0, 0, 36),
-        BackgroundColor3 = C.Card,
-        Text = text,
-        TextColor3 = C.White,
-        Font = Enum.Font.GothamSemibold,
-        TextSize = 13
-    }, Sidebar)
-    AddCorner(btn, 7)
-    AddStroke(btn, C.Red, 1)
-    btn.Activated:Connect(onClick)
-    return btn
+AddNav("Início", "⌂")
+AddNav("Steel Fighters", "⚒")
+AddNav("Combate", "✦")
+AddNav("Movimento", "➤")
+AddNav("Visual", "◉")
+AddNav("Player", "♟")
+AddNav("Settings", "⚙")
+AddNav("Redes Sociais", "◎")
+
+--========================================================
+-- BOTÃO FLUTUANTE E ARRASTAR JANELA
+--========================================================
+local Floating = New("TextButton", {
+    Name = "FenixFloating",
+    Position = UDim2.new(0, 18, 0.5, -32),
+    Size = UDim2.fromOffset(62, 62),
+    BackgroundColor3 = Color3.fromRGB(48, 14, 22),
+    Text = "🔥",
+    TextColor3 = COLORS.Orange,
+    TextSize = 34,
+    Font = Enum.Font.GothamBlack,
+    Visible = false,
+    ZIndex = 20
+}, ScreenGui)
+Corner(Floating, 31)
+Stroke(Floating, COLORS.Orange, 2, 0)
+
+local draggingWindow, dragStart, windowStart = false, nil, nil
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingWindow = true
+        dragStart = input.Position
+        windowStart = Main.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if draggingWindow and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(windowStart.X.Scale, windowStart.X.Offset + delta.X, windowStart.Y.Scale, windowStart.Y.Offset + delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingWindow = false
+    end
+end)
+
+Minimize.Activated:Connect(function()
+    Main.Visible = false
+    Floating.Visible = true
+end)
+Floating.Activated:Connect(function()
+    Main.Visible = true
+    Floating.Visible = false
+end)
+UserInputService.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Enum.KeyCode.Insert then
+        Main.Visible = not Main.Visible
+        Floating.Visible = not Main.Visible
+    end
+end)
+
+--========================================================
+-- CONTEÚDO PADRÃO
+--========================================================
+local home = CreatePage("Início")
+AddInfo(home, "BEM-VINDO AO FENIX HUB", "Interface V3 reconstruída. Escolha uma seção no menu lateral para ver as funções disponíveis.", COLORS.Orange)
+AddInfo(home, "AVISO IMPORTANTE", "Scripts podem causar punições dentro de jogos. Use por sua conta e risco. Teste somente em experiências nas quais você tem autorização.", COLORS.Red)
+AddAction(home, {
+    Text = "Abrir módulo Steel Fighters",
+    Description = "Carrega os controles específicos do jogo atual.",
+    ButtonText = "CARREGAR",
+    Callback = function()
+        ShowPage("Steel Fighters")
+        if _G.FenixLoadSteelFighters then _G.FenixLoadSteelFighters() end
+    end
+})
+
+local combat = CreatePage("Combate")
+AddInfo(combat, "COMBATE", "Esta seção está preparada para receber funções compatíveis com sua experiência. Nenhum controle fictício será exibido como funcional.", COLORS.Red)
+
+local movement = CreatePage("Movimento")
+AddInfo(movement, "MOVIMENTO", "Os ajustes de velocidade e pulo estão na aba Player. Movimentos entre pontos do Steel Fighters ficam na aba do jogo.", COLORS.Orange)
+
+local visual = CreatePage("Visual")
+AddInfo(visual, "VISUAL", "A seção visual está organizada, mas ainda não possui opções implementadas. Não exibiremos botões que não fazem nada.", COLORS.Red)
+
+local playerPage = CreatePage("Player")
+local playerSettings = {Speed = 16, Jump = 50}
+local function ApplyPlayer()
+    local character = LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+    humanoid.WalkSpeed = playerSettings.Speed
+    pcall(function()
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = playerSettings.Jump
+    end)
 end
 
--- [[ IDENTIFICAÇÃO DO JOGO ]]
-local JogoAtual
-local PlaceIdAtual = tonumber(game.PlaceId)
-for _, item in ipairs(JogosSuportados) do
-    local ids = item.Id or item.PlaceId
-    if type(ids) ~= "table" then ids = {ids} end
-    for _, id in ipairs(ids) do
-        if tonumber(id) == PlaceIdAtual then
-            JogoAtual = item
-            break
+AddSlider(playerPage, {
+    Text = "Velocidade do jogador",
+    Min = 16, Max = 100, Default = 16, Suffix = "",
+    Callback = function(value) playerSettings.Speed = value; ApplyPlayer() end
+})
+AddSlider(playerPage, {
+    Text = "Força do pulo",
+    Min = 50, Max = 150, Default = 50, Suffix = "",
+    Callback = function(value) playerSettings.Jump = value; ApplyPlayer() end
+})
+AddAction(playerPage, {
+    Text = "Restaurar valores padrão",
+    Description = "Velocidade 16 e pulo 50.",
+    ButtonText = "RESTAURAR",
+    Callback = function()
+        playerSettings.Speed = 16
+        playerSettings.Jump = 50
+        ApplyPlayer()
+        Hub.Notify("Valores padrão aplicados.")
+    end
+})
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.7)
+    ApplyPlayer()
+end)
+
+local settings = CreatePage("Settings")
+AddInfo(settings, "CONFIGURAÇÕES", "Use o botão flutuante para reabrir o painel. A tecla Insert também alterna a visibilidade.", COLORS.Orange)
+AddToggle(settings, {
+    Text = "Sempre mostrar painel",
+    Default = true,
+    EnabledDescription = "O painel permanece aberto até você minimizar.",
+    DisabledDescription = "Você pode reabrir pelo botão flutuante.",
+    Callback = function(enabled)
+        if enabled then
+            Main.Visible = true
+            Floating.Visible = false
         end
     end
-    if JogoAtual then break end
-end
+})
 
--- [[ CARREGAR MÓDULO DO JOGO ]]
-local moduloCarregado = false
-local function CarregarModuloJogo()
-    if moduloCarregado then
-        Hub.SetTitle(JogoAtual.Name .. " • CARREGADO")
+local social = CreatePage("Redes Sociais")
+AddInfo(social, "COMUNIDADE FENIX", "Entre no Discord para acompanhar novidades e atualizações do projeto.", COLORS.Orange)
+AddAction(social, {
+    Text = "Discord oficial",
+    Description = "discord.gg/Vm9DxuDmJm",
+    ButtonText = "COPIAR LINK",
+    Callback = function()
+        local invite = "https://discord.gg/Vm9DxuDmJm"
+        if type(setclipboard) == "function" then
+            setclipboard(invite)
+        else
+            print("[FENIX HUB] Convite Discord:", invite)
+        end
+    end
+})
+
+local gamePage = CreatePage("Steel Fighters")
+AddInfo(gamePage, "STEEL FIGHTERS", "Pressione CARREGAR para iniciar o módulo específico do jogo.", COLORS.Orange)
+
+--========================================================
+-- CARREGADOR DO MÓDULO DO JOGO
+--========================================================
+local SUPPORTED_PLACE_ID = 74122653145285
+local MODULE_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/SteelFighters.lua"
+local moduleLoaded = false
+
+local function LoadSteelFighters()
+    ShowPage("Steel Fighters")
+    if game.PlaceId ~= SUPPORTED_PLACE_ID then
+        Hub.Notify("Este PlaceId não corresponde ao Steel Fighters.", true)
         return
     end
-
-    Hub.ClearPage()
-    Hub.SetTitle("BAIXANDO " .. string.upper(JogoAtual.Name))
-
+    if moduleLoaded then
+        Hub.Notify("Módulo Steel Fighters já está carregado.")
+        return
+    end
     if type(loadstring) ~= "function" then
-        Hub.SetTitle("LOADSTRING INDISPONÍVEL")
-        Hub.CreateButton({
-            Text = "Seu ambiente precisa disponibilizar loadstring para carregar módulos.",
-            Tag = "ERRO",
-            AccentColor = C.Red
-        })
+        Hub.Notify("loadstring não está disponível neste ambiente.", true)
         return
     end
+
+    Hub.ClearPage("Steel Fighters")
+    AddInfo(gamePage, "CARREGANDO MÓDULO", "Obtendo e verificando SteelFighters.lua...", COLORS.Orange)
 
     local ok, moduleOrError = pcall(function()
-        local source = game:HttpGet(JogoAtual.ScriptUrl)
-        assert(type(source) == "string" and #source > 0, "O GitHub retornou um arquivo vazio.")
+        local source = game:HttpGet(MODULE_URL)
+        assert(type(source) == "string" and #source > 0, "Arquivo remoto vazio.")
         local chunk, compileError = loadstring(source)
-        assert(type(chunk) == "function", compileError or "Erro ao compilar o módulo.")
+        assert(type(chunk) == "function", compileError or "Erro de compilação.")
         return chunk()
     end)
 
     if not ok then
-        Hub.SetTitle("FALHA NO DOWNLOAD/LOADSTRING")
-        Hub.CreateButton({
-            Text = "Erro: " .. tostring(moduleOrError),
-            Tag = "ERRO",
-            AccentColor = C.Red
-        })
-        warn("[FENIX HUB] Falha ao baixar/compilar módulo:", moduleOrError)
+        Hub.ClearPage("Steel Fighters")
+        AddInfo(gamePage, "FALHA AO CARREGAR", tostring(moduleOrError), COLORS.Red)
+        Hub.Notify("Falha ao carregar módulo.", true)
+        warn("[FENIX HUB] Download/compilação:", moduleOrError)
         return
     end
 
     if type(moduleOrError) ~= "table" or type(moduleOrError.Init) ~= "function" then
-        Hub.SetTitle("MÓDULO INVÁLIDO")
-        Hub.CreateButton({
-            Text = "O arquivo foi executado, mas não retornou uma tabela com Init(Hub).",
-            Tag = "ERRO",
-            AccentColor = C.Red
-        })
-        warn("[FENIX HUB] O módulo precisa terminar com return NomeDoModulo.")
+        Hub.ClearPage("Steel Fighters")
+        AddInfo(gamePage, "MÓDULO INVÁLIDO", "O arquivo não retornou uma tabela com Init(Hub).", COLORS.Red)
         return
     end
 
@@ -620,221 +769,23 @@ local function CarregarModuloJogo()
         moduleOrError.Init(Hub)
     end)
     if not initOk then
-        Hub.SetTitle("ERRO NA INICIALIZAÇÃO")
-        Hub.CreateButton({
-            Text = "O módulo apresentou um erro durante Init().",
-            Tag = "ERRO",
-            AccentColor = C.Red
-        })
-        warn("[FENIX HUB] Erro em Init():", initError)
+        Hub.ClearPage("Steel Fighters")
+        AddInfo(gamePage, "ERRO NA INICIALIZAÇÃO", tostring(initError), COLORS.Red)
+        warn("[FENIX HUB] Init:", initError)
         return
     end
 
-    moduloCarregado = true
-    Hub.SetTitle(JogoAtual.Name)
+    moduleLoaded = true
+    Hub.Notify("Steel Fighters carregado.")
 end
 
--- [[ TELA DO JOGO ATUAL ]]
-local function AbrirTelaJogoAtual()
-    Hub.ClearPage()
-    if not JogoAtual then
-        Hub.SetTitle("JOGO NÃO SUPORTADO")
-        Hub.CreateButton({
-            Text = "PlaceId: " .. tostring(game.PlaceId),
-            Tag = "INFO",
-            AccentColor = C.Red
-        })
-        Hub.CreateButton({
-            Text = "Copiar PlaceId pelo console",
-            Tag = "INFO",
-            AccentColor = C.Orange,
-            Callback = function()
-                print("FENIX HUB PlaceId:", tostring(game.PlaceId))
-            end
-        })
-        return
-    end
+_G.FenixLoadSteelFighters = LoadSteelFighters
 
-    Hub.SetTitle(JogoAtual.Name)
-    Hub.CreateButton({
-        Text = JogoAtual.Name .. " está na lista de jogos.",
-        Tag = "SUPORTADO",
-        AccentColor = C.Orange
-    })
-    Hub.CreateButton({
-        Text = "Carregar funções de " .. JogoAtual.Name,
-        Tag = "INICIAR",
-        AccentColor = C.Red,
-        Callback = CarregarModuloJogo
-    })
+ShowPage("Início")
+for name, button in pairs(navButtons) do
+    local active = name == "Início"
+    button.BackgroundColor3 = active and COLORS.RedDark or COLORS.Card
+    button.TextColor3 = active and COLORS.White or COLORS.Muted
 end
 
--- [[ ABA PLAYER: SLIDERS DE VELOCIDADE E PULO ]]
-local PlayerSettings = {
-    Speed = 16,
-    Jump = 50
-}
-
-local function GetHumanoid()
-    local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-    return character:FindFirstChildOfClass("Humanoid")
-end
-
-local function ApplyPlayerSettings()
-    local humanoid = GetHumanoid()
-    if not humanoid then return end
-    humanoid.WalkSpeed = PlayerSettings.Speed
-    pcall(function()
-        humanoid.UseJumpPower = true
-        humanoid.JumpPower = PlayerSettings.Jump
-    end)
-end
-
-LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(0.5)
-    ApplyPlayerSettings()
-end)
-
-local function CreateSlider(title, minimum, maximum, initial, suffix, callback)
-    local card = Create("Frame", {
-        Size = UDim2.new(1, -6, 0, 82),
-        BackgroundColor3 = C.Card,
-        BorderSizePixel = 0
-    }, Page)
-    AddCorner(card, 10)
-    AddStroke(card, Color3.fromRGB(105, 48, 55), 1)
-
-    local label = Create("TextLabel", {
-        Position = UDim2.fromOffset(14, 8),
-        Size = UDim2.new(1, -100, 0, 22),
-        BackgroundTransparency = 1,
-        Text = title,
-        TextColor3 = C.White,
-        Font = Enum.Font.GothamSemibold,
-        TextSize = 14,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, card)
-    local valueLabel = Create("TextLabel", {
-        Position = UDim2.new(1, -86, 0, 8),
-        Size = UDim2.fromOffset(72, 22),
-        BackgroundTransparency = 1,
-        Text = tostring(initial) .. suffix,
-        TextColor3 = C.Orange,
-        Font = Enum.Font.GothamBold,
-        TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Right
-    }, card)
-
-    local track = Create("Frame", {
-        Position = UDim2.new(0, 14, 0, 48),
-        Size = UDim2.new(1, -28, 0, 8),
-        BackgroundColor3 = Color3.fromRGB(65, 53, 65),
-        BorderSizePixel = 0
-    }, card)
-    AddCorner(track, 5)
-    local fill = Create("Frame", {
-        Size = UDim2.new((initial - minimum) / (maximum - minimum), 0, 1, 0),
-        BackgroundColor3 = C.Red,
-        BorderSizePixel = 0
-    }, track)
-    AddCorner(fill, 5)
-    local knob = Create("Frame", {
-        Size = UDim2.fromOffset(18, 18),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new((initial - minimum) / (maximum - minimum), 0, 0.5, 0),
-        BackgroundColor3 = C.Orange,
-        BorderSizePixel = 0,
-        ZIndex = 3
-    }, track)
-    AddCorner(knob, 9)
-    AddStroke(knob, C.White, 1)
-
-    local sliding = false
-    local function SetFromX(x)
-        local width = math.max(track.AbsoluteSize.X, 1)
-        local alpha = math.clamp((x - track.AbsolutePosition.X) / width, 0, 1)
-        local value = math.floor(minimum + (maximum - minimum) * alpha + 0.5)
-        local normalized = (value - minimum) / (maximum - minimum)
-        fill.Size = UDim2.new(normalized, 0, 1, 0)
-        knob.Position = UDim2.new(normalized, 0, 0.5, 0)
-        valueLabel.Text = tostring(value) .. suffix
-        callback(value)
-    end
-
-    track.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            sliding = true
-            SetFromX(input.Position.X)
-        end
-    end)
-    knob.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            sliding = true
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
-            SetFromX(input.Position.X)
-        end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            sliding = false
-        end
-    end)
-end
-
-local function AbrirAbaPlayer()
-    Hub.ClearPage()
-    Hub.SetTitle("PLAYER • MOVIMENTO")
-    Hub.CreateButton({
-        Text = "Ajuste os controles arrastando as barras abaixo.",
-        Tag = "PLAYER",
-        AccentColor = C.Orange
-    })
-    CreateSlider("Velocidade (WalkSpeed)", 16, 100, PlayerSettings.Speed, " u", function(value)
-        PlayerSettings.Speed = value
-        ApplyPlayerSettings()
-    end)
-    CreateSlider("Pulo (JumpPower)", 50, 150, PlayerSettings.Jump, " u", function(value)
-        PlayerSettings.Jump = value
-        ApplyPlayerSettings()
-    end)
-    Hub.CreateButton({
-        Text = "Restaurar velocidade e pulo padrão",
-        Tag = "RESET",
-        AccentColor = C.Red,
-        Callback = function()
-            PlayerSettings.Speed = 16
-            PlayerSettings.Jump = 50
-            ApplyPlayerSettings()
-            AbrirAbaPlayer()
-        end
-    })
-end
-
--- [[ INICIALIZAÇÃO E NAVEGAÇÃO ]]
-local function AbrirInicio()
-    Hub.ClearPage()
-    Hub.SetTitle("INÍCIO")
-    Hub.CreateButton({
-        Text = "Bem-vindo ao Fenix Hub. Selecione uma aba ao lado.",
-        Tag = "FENIX",
-        AccentColor = C.Orange
-    })
-    Hub.CreateButton({
-        Text = "Abra Player para ajustar velocidade e pulo.",
-        Tag = "DICA",
-        AccentColor = C.Red
-    })
-end
-
-CreateSidebarButton("⌂  Início", AbrirInicio)
-CreateSidebarButton("◈  Jogo Atual", AbrirTelaJogoAtual)
-CreateSidebarButton("♟  Player", AbrirAbaPlayer)
-AbrirInicio()
-print("🔥 FENIX HUB " .. tostring(FenixConfig.Version) .. " iniciado!")
+print("[FENIX HUB] V3.0 iniciado.")
