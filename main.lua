@@ -1,5 +1,5 @@
 --==================================================
--- FENIX HUB | V2.2
+-- FENIX HUB | V2.3
 -- Interface principal + carregamento modular
 --==================================================
 
@@ -13,7 +13,7 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local CONFIG_URL = "https://raw.githubusercontent.com/scriptgif/fenix-hub/main/FenixConfig.lua"
 local DEFAULT_CONFIG = {
     Name = "FENIX HUB",
-    Version = "V2.2",
+    Version = "V2.3",
     MenuVisible = true,
     Theme = {
         Background = Color3.fromRGB(15, 12, 16),
@@ -27,20 +27,21 @@ local DEFAULT_CONFIG = {
 }
 
 local FenixConfig = DEFAULT_CONFIG
-local configLoader = loadstring or load
-if type(configLoader) == "function" then
+if type(loadstring) == "function" then
     local ok, result = pcall(function()
         local source = game:HttpGet(CONFIG_URL)
-        local chunk = assert(configLoader(source))
+        assert(type(source) == "string" and #source > 0, "Configuração vazia.")
+        local chunk, compileError = loadstring(source)
+        assert(type(chunk) == "function", compileError or "Falha ao compilar configuração.")
         return chunk()
     end)
     if ok and type(result) == "table" and type(result.Theme) == "table" then
         FenixConfig = result
     else
-        warn("[FENIX HUB] Não foi possível carregar FenixConfig.lua; usando padrão.")
+        warn("[FENIX HUB] Configuração remota falhou; usando padrão:", result)
     end
 else
-    warn("[FENIX HUB] loadstring indisponível; usando configuração padrão.")
+    warn("[FENIX HUB] Este ambiente não disponibiliza loadstring; usando configuração padrão.")
 end
 
 local C = FenixConfig.Theme
@@ -265,11 +266,11 @@ AddCorner(FloatingButton, 27)
 AddStroke(FloatingButton, C.Red, 2)
 
 -- [[ CONTROLE DO MENU ]]
-CloseButton.MouseButton1Click:Connect(function()
+CloseButton.Activated:Connect(function()
     MainFrame.Visible = false
     FloatingButton.Visible = true
 end)
-FloatingButton.MouseButton1Click:Connect(function()
+FloatingButton.Activated:Connect(function()
     MainFrame.Visible = true
     FloatingButton.Visible = false
 end)
@@ -338,13 +339,22 @@ function Hub.CreateButton(options)
         TextXAlignment = Enum.TextXAlignment.Left
     }, card)
 
-    button.MouseButton1Click:Connect(function()
+    button.Activated:Connect(function()
+        button.TextColor3 = accent
         if typeof(options.Callback) == "function" then
             local ok, err = pcall(options.Callback)
             if not ok then
+                button.TextColor3 = C.Red
                 warn("[FENIX HUB] Erro no botão:", err)
+            else
+                button.TextColor3 = C.Orange
             end
         end
+        task.delay(0.35, function()
+            if button and button.Parent then
+                button.TextColor3 = C.White
+            end
+        end)
     end)
     return button
 end
@@ -361,7 +371,7 @@ local function CreateSidebarButton(text, onClick)
     }, Sidebar)
     AddCorner(btn, 7)
     AddStroke(btn, C.Red, 1)
-    btn.MouseButton1Click:Connect(onClick)
+    btn.Activated:Connect(onClick)
     return btn
 end
 
@@ -389,12 +399,12 @@ local function CarregarModuloJogo()
     end
 
     Hub.ClearPage()
-    Hub.SetTitle("CARREGANDO " .. string.upper(JogoAtual.Name))
+    Hub.SetTitle("BAIXANDO " .. string.upper(JogoAtual.Name))
 
-    local loader = loadstring or load
-    if type(loader) ~= "function" then
+    if type(loadstring) ~= "function" then
+        Hub.SetTitle("LOADSTRING INDISPONÍVEL")
         Hub.CreateButton({
-            Text = "Este ambiente não oferece suporte a loadstring.",
+            Text = "Seu ambiente precisa disponibilizar loadstring para carregar módulos.",
             Tag = "ERRO",
             AccentColor = C.Red
         })
@@ -403,19 +413,31 @@ local function CarregarModuloJogo()
 
     local ok, moduleOrError = pcall(function()
         local source = game:HttpGet(JogoAtual.ScriptUrl)
-        local chunk = assert(loader(source))
+        assert(type(source) == "string" and #source > 0, "O GitHub retornou um arquivo vazio.")
+        local chunk, compileError = loadstring(source)
+        assert(type(chunk) == "function", compileError or "Erro ao compilar o módulo.")
         return chunk()
     end)
 
-    if not ok or type(moduleOrError) ~= "table"
-    or type(moduleOrError.Init) ~= "function" then
-        Hub.SetTitle("FALHA AO CARREGAR")
+    if not ok then
+        Hub.SetTitle("FALHA NO DOWNLOAD/LOADSTRING")
         Hub.CreateButton({
-            Text = "Não foi possível iniciar o módulo. Verifique a URL e o console.",
+            Text = "Erro: " .. tostring(moduleOrError),
             Tag = "ERRO",
             AccentColor = C.Red
         })
-        warn("[FENIX HUB] Falha no módulo:", moduleOrError)
+        warn("[FENIX HUB] Falha ao baixar/compilar módulo:", moduleOrError)
+        return
+    end
+
+    if type(moduleOrError) ~= "table" or type(moduleOrError.Init) ~= "function" then
+        Hub.SetTitle("MÓDULO INVÁLIDO")
+        Hub.CreateButton({
+            Text = "O arquivo foi executado, mas não retornou uma tabela com Init(Hub).",
+            Tag = "ERRO",
+            AccentColor = C.Red
+        })
+        warn("[FENIX HUB] O módulo precisa terminar com return NomeDoModulo.")
         return
     end
 
