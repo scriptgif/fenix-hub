@@ -18,6 +18,9 @@ local arenaMoveEnabled = false
 local savedBaseCFrame = nil
 local activeTween = nil
 local movementToken = 0
+local arenaRequestId = 0
+local arenaInfo = nil
+local currentPlotNumber = nil
 
 local function GetCharacter()
     local character = LocalPlayer.Character
@@ -157,65 +160,123 @@ local function TweenTo(targetCFrame, speed)
     return (root.Position - targetCFrame.Position).Magnitude < 8
 end
 
--- Encontra uma peça física dentro de uma Arena (Part, Model ou Folder).
-local function GetArenaPart(arena)
-    if not arena then return nil end
-    if arena:IsA("BasePart") then return arena end
-    if arena:IsA("Model") and arena.PrimaryPart then
-        return arena.PrimaryPart
+-- Calcula o CFrame do topo/centro da arena, sem depender do primeiro filho.
+local function GetArenaTarget(arena)
+    if not arena then return nil, nil end
+
+    local center
+    local size
+
+    if arena:IsA("BasePart") then
+        center = arena.Position
+        size = arena.Size
+    elseif arena:IsA("Model") then
+        local boxCFrame, boxSize = arena:GetBoundingBox()
+        center = boxCFrame.Position
+        size = boxSize
+    else
+        local minV, maxV
+        for _, item in ipairs(arena:GetDescendants()) do
+            if item:IsA("BasePart") then
+                local half = item.Size * 0.5
+                local p = item.Position
+                local low = p - half
+                local high = p + half
+                minV = minV and Vector3.new(
+                    math.min(minV.X, low.X), math.min(minV.Y, low.Y), math.min(minV.Z, low.Z)
+                ) or low
+                maxV = maxV and Vector3.new(
+                    math.max(maxV.X, high.X), math.max(maxV.Y, high.Y), math.max(maxV.Z, high.Z)
+                ) or high
+            end
+        end
+        if not minV or not maxV then return nil, nil end
+        center = (minV + maxV) * 0.5
+        size = maxV - minV
     end
-    return arena:FindFirstChildWhichIsA("BasePart", true)
+
+    local destination = center + Vector3.new(0, size.Y * 0.5 + 4, 0)
+    return CFrame.lookAt(destination, center), center
 end
 
--- Procura Workspace.Client.Plots.1.Arena até Plots.12.Arena
--- e escolhe a arena mais próxima do jogador.
-local function MoveToNearestPlotArena()
+-- Examina os 12 plots e escolhe pela distância até o centro real da Arena.
+local function FindNearestPlotArena()
     local client = workspace:FindFirstChild("Client")
     local plots = client and client:FindFirstChild("Plots")
     if not plots then
         warn("[Steel Fighters] Workspace.Client.Plots não foi encontrado.")
-        return false
+        return nil
     end
 
     local _, _, root = GetCharacter()
-    if not root then return false end
+    if not root then return nil end
 
-    local nearestPart, nearestDistance, nearestPlot
+    local best = nil
     for plotNumber = 1, 12 do
         local plot = plots:FindFirstChild(tostring(plotNumber))
         local arena = plot and plot:FindFirstChild("Arena")
-        local arenaPart = GetArenaPart(arena)
-
-        if arenaPart then
-            local distance = (arenaPart.Position - root.Position).Magnitude
-            if not nearestDistance or distance < nearestDistance then
-                nearestPart = arenaPart
-                nearestDistance = distance
-                nearestPlot = plotNumber
+        local targetCFrame, center = GetArenaTarget(arena)
+        if targetCFrame and center then
+            local distance = (root.Position - center).Magnitude
+            if not best or distance < best.Distance then
+                best = {
+                    Plot = plotNumber,
+                    CFrame = targetCFrame,
+                    Center = center,
+                    Distance = distance
+                }
             end
         end
     end
+    return best
+end
 
-    if not nearestPart then
+local function MoveToNearestPlotArena()
+    local target = FindNearestPlotArena()
+    if not target then
+        if arenaInfo then arenaInfo:Set("PLOT ATUAL", "Não foi possível localizar uma Arena válida.") end
         warn("[Steel Fighters] Nenhuma Arena válida encontrada nos 12 plots.")
         return false
     end
 
-    print("[Steel Fighters] Indo para Arena do Plot " .. tostring(nearestPlot))
-    return TweenTo(nearestPart.CFrame + Vector3.new(0, 4, 0))
+    currentPlotNumber = target.Plot
+    if arenaInfo then
+        arenaInfo:Set("PLOT ATUAL: " .. tostring(target.Plot), string.format(
+            "Arena mais próxima • %.1f studs • movendo até o centro da área.",
+            target.Distance
+        ))
+    end
+    print("[Steel Fighters] Plot mais próximo:", target.Plot, "Distância:", target.Distance)
+    local reached = TweenTo(target.CFrame, 35)
+
+    if arenaInfo then
+        if reached then
+            arenaInfo:Set("PLOT ATUAL: " .. tostring(target.Plot), "Chegou à Arena do Plot " .. tostring(target.Plot) .. ".")
+        else
+            arenaInfo:Set("PLOT ATUAL: " .. tostring(target.Plot), "Movimento interrompido ou bloqueado.")
+        end
+    end
+    return reached
 end
 
 local function SetArenaMovement(enabled, Hub)
+    arenaRequestId = arenaRequestId + 1
+    local requestId = arenaRequestId
     arenaMoveEnabled = enabled == true
+
     if not arenaMoveEnabled then
         StopMovement()
-        if Hub then Hub.Notify("Movimento para a arena interrompido.") end
+        if arenaInfo then
+            local label = currentPlotNumber and ("Último plot selecionado: " .. currentPlotNumber) or "Nenhum plot selecionado."
+            arenaInfo:Set("PLOT ATUAL", label .. " Tween parado; posição mantida.")
+        end
+        if Hub then Hub.Notify("Tween interrompido. Você permaneceu onde estava.") end
         return
     end
 
     task.spawn(function()
-        if not arenaMoveEnabled then return end
         local reached = MoveToNearestPlotArena()
+        if requestId ~= arenaRequestId then return end
         if not reached and arenaMoveEnabled and Hub then
             Hub.Notify("Não foi possível alcançar a arena mais próxima.", true)
         end
@@ -351,11 +412,26 @@ function SteelFighters.Init(Hub)
         Description = "Movimento suave até o ponto Junkyard.",
         ButtonText = "IR",
         Callback = function()
-            if not MoveToNamedPart("Junkyard") then
+            local folder = GetJunkyard()
+            local part = folder and folder:FindFirstChildWhichIsA("BasePart", true)
+            if not part then
+                Hub.Notify("Nenhuma peça física encontrada no Junkyard.", true)
+                return
+            end
+            if not TweenTo(part.CFrame + Vector3.new(0, 4, 0), 35) then
                 Hub.Notify("Não foi possível alcançar Junkyard.", true)
             end
         end
     })
+
+    if type(Hub.CreateInfo) == "function" then
+        arenaInfo = Hub.CreateInfo({
+            Page = "Jogo atual",
+            Title = "PLOT ATUAL",
+            Description = "Aguardando seleção da arena mais próxima.",
+            AccentColor = Hub.Colors.Orange
+        })
+    end
 
     Hub.CreateToggle({
         Page = "Jogo atual",
