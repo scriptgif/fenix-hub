@@ -225,9 +225,9 @@ local function HoldPrompt(prompt)
         return false
     end
 
-    -- Configura 3 segundos no prompt local para a interação solicitada.
+    -- Configura 1 segundo no prompt local para a interação solicitada.
     pcall(function()
-        prompt.HoldDuration = 3
+        prompt.HoldDuration = 1
     end)
 
     local started, startError = pcall(function()
@@ -239,7 +239,7 @@ local function HoldPrompt(prompt)
     end
 
     local elapsed = 0
-    while elapsed < 3 do
+    while elapsed < 1 do
         if not autoScrapEnabled or not prompt.Parent or not prompt.Enabled then
             break
         end
@@ -251,7 +251,7 @@ local function HoldPrompt(prompt)
         prompt:InputHoldEnd()
     end)
 
-    return elapsed >= 3
+    return elapsed >= 1
 end
 
 local function SetAutoScrap(enabled)
@@ -290,7 +290,7 @@ local function SetAutoScrap(enabled)
                     end
 
                     if collected then
-                        print("[Steel Fighters] Tempo de interação de 3 segundos concluído.")
+                        print("[Steel Fighters] Tempo de interação de 1 segundo concluído.")
                     end
                     task.wait(0.5)
                 end
@@ -338,7 +338,7 @@ function SteelFighters.Init(Hub)
         Text = "Auto Scrap",
         Description = "Coleta ferro com ProximityPrompt.",
         DisabledDescription = "Desligado • a base será salva ao ativar.",
-        EnabledDescription = "Ativo • ferro → segurar E por 3s → base.",
+        EnabledDescription = "Ativo • ferro → segurar E por 1s → base.",
         AccentColor = Hub.Colors.Orange,
         Callback = function(enabled)
             SetAutoScrap(enabled)
